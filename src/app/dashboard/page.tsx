@@ -1,189 +1,240 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import AdminShell from "@/components/AdminShell";
-import type { VerificationStatus } from "@/lib/types";
+import SampleTag from "@/components/SampleTag";
+import Sk from "@/components/Sk";
+import { adminFetch } from "@/lib/api";
+import { dashboardSample, SHOW_SAMPLE } from "@/lib/sample";
+import type { Partner } from "@/lib/types";
 
-type Counts = Record<VerificationStatus, number>;
-
-const statusLabels: Record<VerificationStatus, string> = {
-  not_submitted: "Not submitted",
-  in_review: "In review",
-  approved: "Approved",
-  rejected: "Rejected",
+type Data = {
+  date: string;
+  users: number;
+  girls: Partner[];
+  girlsTotal: number;
+  girlsOnline: number;
+  approvals: number;
+  complaints: number;
 };
 
-const statusBarColors: Record<VerificationStatus, string> = {
-  not_submitted: "bg-slate-400 dark:bg-slate-600",
-  in_review: "bg-amber-500",
-  approved: "bg-green-500",
-  rejected: "bg-red-500",
-};
-
-async function fetchTotal(query: string) {
-  const res = await fetch(`/api/admin/partners?limit=1&${query}`);
-  if (!res.ok) return 0;
-  const data = await res.json();
-  return typeof data.total === "number" ? data.total : 0;
+async function getJson(url: string) {
+  const res = await adminFetch(url);
+  if (!res.ok) throw new Error(url);
+  return res.json();
 }
 
+// Real girls are the approved VIP partners.
+const GIRLS = "/api/admin/partners?isVip=true&verificationStatus=approved";
+
 export default function DashboardPage() {
-  const [counts, setCounts] = useState<Counts | null>(null);
-  const [totalUsers, setTotalUsers] = useState<number | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [data, setData] = useState<Data | null>(null);
+  const [error, setError] = useState(false);
 
-  useEffect(() => {
-    async function load() {
-      setLoading(true);
-      setError(null);
-      try {
-        const [notSubmitted, inReview, approved, rejected, usersRes] = await Promise.all([
-          fetchTotal("verificationStatus=not_submitted"),
-          fetchTotal("verificationStatus=in_review"),
-          fetchTotal("verificationStatus=approved"),
-          fetchTotal("verificationStatus=rejected"),
-          fetch("/api/admin/users?limit=1"),
-        ]);
-
-        setCounts({
-          not_submitted: notSubmitted,
-          in_review: inReview,
-          approved,
-          rejected,
-        });
-
-        if (usersRes.ok) {
-          const usersData = await usersRes.json();
-          setTotalUsers(typeof usersData.total === "number" ? usersData.total : 0);
-        } else {
-          setTotalUsers(0);
-        }
-      } catch {
-        setError("Failed to load dashboard data");
-      }
-      setLoading(false);
+  const load = useCallback(async () => {
+    setError(false);
+    try {
+      const [users, online, all, pending, reports] = await Promise.all([
+        getJson("/api/admin/users?limit=1"),
+        getJson(`${GIRLS}&isOnline=true&limit=5`),
+        getJson(`${GIRLS}&limit=5`),
+        getJson("/api/admin/partners/pending"),
+        getJson("/api/admin/reports?status=open"),
+      ]);
+      // Online girls first, then others, five in total.
+      const offline = (all.partners as Partner[]).filter((p) => !p.isOnline);
+      setData({
+        date: new Date().toLocaleDateString("en-GB", {
+          weekday: "short",
+          day: "numeric",
+          month: "short",
+          timeZone: "Asia/Kolkata",
+        }),
+        users: users.total,
+        girls: [...(online.partners as Partner[]), ...offline].slice(0, 5),
+        girlsTotal: all.total,
+        girlsOnline: online.total,
+        approvals: pending.partners.length,
+        complaints: reports.reports.length,
+      });
+    } catch {
+      setError(true);
     }
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- standard fetch-on-mount
-    load();
   }, []);
 
-  const totalPartners = counts
-    ? counts.not_submitted + counts.in_review + counts.approved + counts.rejected
-    : 0;
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- standard fetch-on-mount
+    load();
+  }, [load]);
 
+  const loading = !data && !error;
+  const pending = (width: number) => (loading ? <Sk w={width} h="1em" /> : "—");
+
+  // Numbers with "sample: true" are made up: the backend has no API for them yet.
+  const none = { value: "—", note: "Waiting for the backend API" };
+  const made = <T extends { value: string; note: string }>(item: T) => (SHOW_SAMPLE ? { ...item, sample: true } : { ...none, sample: false });
   const stats = [
+    { label: "Money received", ...made(dashboardSample.money) },
+    { label: "People using the app now", ...made(dashboardSample.usingNow), href: "/users" },
     {
-      label: "Total partners",
-      value: totalPartners,
-      href: "/partners",
-      icon: (
-        <path d="M3.172 5.172a4 4 0 0 1 5.656 0L10 6.343l1.172-1.171a4 4 0 1 1 5.656 5.656L10 17.657l-6.828-6.829a4 4 0 0 1 0-5.656Z" />
-      ),
+      label: "Real girls online",
+      value: data ? `${data.girlsOnline} of ${data.girlsTotal}` : pending(96),
+      note: "Approved VIP girls",
+      sample: false,
+    },
+    { label: "Calls today", ...made(dashboardSample.calls) },
+  ];
+
+  const jobs = [
+    {
+      count: data?.approvals ?? pending(18),
+      title: "Girls waiting for approval",
+      why: "They signed up in the Partner app. Check each ID and selfie, then approve or reject them.",
+      button: "Review them now",
+      href: "/approvals",
+      bg: "var(--wa-bg)",
+      color: "#92400E",
+      sample: false,
     },
     {
-      label: "Pending verification",
-      value: counts?.in_review ?? 0,
-      href: "/partners?status=in_review",
-      icon: (
-        <path
-          fillRule="evenodd"
-          d="M10 18a8 8 0 1 0 0-16 8 8 0 0 0 0 16Zm1-12a1 1 0 1 0-2 0v4c0 .265.105.52.293.707l2.5 2.5a1 1 0 0 0 1.414-1.414L11 9.586V6Z"
-          clipRule="evenodd"
-        />
-      ),
+      count: data?.complaints ?? pending(18),
+      title: "Complaints to check",
+      why: "A girl reported a user for bad behaviour. Read what happened, then close it or block the user.",
+      button: "Open complaints",
+      href: "/reports",
+      bg: "var(--er-bg)",
+      color: "#991B1B",
+      sample: false,
     },
     {
-      label: "Approved partners",
-      value: counts?.approved ?? 0,
-      href: "/partners?status=approved",
-      icon: (
-        <path
-          fillRule="evenodd"
-          d="M16.704 4.153a.75.75 0 0 1 .143 1.052l-8 10.5a.75.75 0 0 1-1.127.075l-4.5-4.5a.75.75 0 0 1 1.06-1.06l3.894 3.893 7.48-9.817a.75.75 0 0 1 1.05-.143Z"
-          clipRule="evenodd"
-        />
-      ),
-    },
-    {
-      label: "Total users",
-      value: totalUsers ?? 0,
-      href: "/users",
-      icon: (
-        <path
-          fillRule="evenodd"
-          d="M10 9a3 3 0 1 0 0-6 3 3 0 0 0 0 6Zm-7 9a7 7 0 1 1 14 0H3Z"
-          clipRule="evenodd"
-        />
-      ),
+      count: SHOW_SAMPLE ? dashboardSample.unfinishedProfiles : "—",
+      title: "Profiles not finished",
+      why: "Some photos are missing. Open each profile and upload every file.",
+      button: "Finish profiles",
+      href: "/profiles",
+      bg: "var(--nt-bg)",
+      color: "#334155",
+      sample: SHOW_SAMPLE,
     },
   ];
 
   return (
-    <AdminShell>
-      <>
-        <div className="mb-6">
-          <h2 className="text-lg font-semibold text-slate-900 dark:text-white">Dashboard</h2>
-          <p className="text-sm text-slate-500 dark:text-slate-400">Overview of partners and users</p>
-        </div>
+    <AdminShell pendingCount={data?.approvals ?? null}>
+      <div className="wrap">
+        <header className="ph">
+          <div className="ph-t">
+            <h1>Hello, Admin</h1>
+            <p className="desc">
+              Here is how the app is doing today. Start with the jobs waiting for you, then check the numbers.
+            </p>
+          </div>
+        </header>
 
         {error && (
-          <div className="mb-6 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-900/50 dark:bg-red-950/40 dark:text-red-300">
-            {error}
+          <div className="alert er" role="alert" style={{ alignItems: "center", justifyContent: "space-between" }}>
+            Could not load the numbers.
+            <button type="button" className="btn btn-s btn-sm" onClick={load}>
+              Try again
+            </button>
           </div>
         )}
 
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {stats.map((stat) => (
-            <Link
-              key={stat.label}
-              href={stat.href}
-              className="flex items-center justify-between rounded-xl border border-slate-200 bg-white p-5 shadow-sm transition-shadow hover:shadow-md dark:border-slate-800 dark:bg-slate-900"
-            >
-              <div>
-                <p className="text-sm text-slate-500 dark:text-slate-400">{stat.label}</p>
-                <p className="mt-1 text-2xl font-semibold text-slate-900 dark:text-white">
-                  {loading ? "—" : stat.value.toLocaleString()}
-                </p>
-              </div>
-              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-purple-600 to-pink-500 text-white shadow-sm">
-                <svg className="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
-                  {stat.icon}
-                </svg>
-              </div>
-            </Link>
-          ))}
-        </div>
-
-        <div className="mt-6 rounded-xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-          <h3 className="text-sm font-semibold text-slate-900 dark:text-white">Verification breakdown</h3>
-          <p className="mb-5 text-sm text-slate-500 dark:text-slate-400">Partners by verification status</p>
-
-          <div className="space-y-4">
-            {(Object.keys(statusLabels) as VerificationStatus[]).map((status) => {
-              const value = counts?.[status] ?? 0;
-              const pct = totalPartners > 0 ? Math.round((value / totalPartners) * 100) : 0;
-              return (
-                <div key={status}>
-                  <div className="mb-1 flex items-center justify-between text-sm">
-                    <span className="text-slate-700 dark:text-slate-300">{statusLabels[status]}</span>
-                    <span className="text-slate-500 dark:text-slate-400">
-                      {loading ? "—" : `${value} (${pct}%)`}
-                    </span>
-                  </div>
-                  <div className="h-2 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
-                    <div
-                      className={`h-full rounded-full transition-all ${statusBarColors[status]}`}
-                      style={{ width: loading ? "0%" : `${pct}%` }}
-                    />
-                  </div>
+        <section className="sec">
+          <div className="sec-h">
+            <h2>Today in numbers</h2>
+            {data && <span className="pill nt">{data.date} · India time</span>}
+            {loading && <Sk w={150} h={28} r={999} />}
+          </div>
+          <div className="g4 tiles">
+            {stats.map((stat) => {
+              const body = (
+                <>
+                  <span className="row" style={{ justifyContent: "space-between", gap: 6, flexWrap: "wrap" }}>
+                    <span className="lbl">{stat.label}</span>
+                    {stat.sample && <SampleTag />}
+                  </span>
+                  <span className="val">{stat.value}</span>
+                  <span className="note">{stat.note}</span>
+                </>
+              );
+              return "href" in stat && stat.href ? (
+                <Link key={stat.label} href={stat.href} className="card stat" style={{ textDecoration: "none", color: "inherit" }}>
+                  {body}
+                </Link>
+              ) : (
+                <div key={stat.label} className="card stat">
+                  {body}
                 </div>
               );
             })}
           </div>
-        </div>
-      </>
+        </section>
+
+        <section className="sec">
+          <div className="sec-h">
+            <div>
+              <h2>Jobs waiting for you</h2>
+              <p className="desc">Finish these first. Each card tells you what to do and why.</p>
+            </div>
+          </div>
+          <div className="g3">
+            {jobs.map((job) => (
+              <article key={job.href} className="card col" style={{ gap: 16 }}>
+                <div className="row" style={{ gap: 16 }}>
+                  <span className="badge-n" style={{ background: job.bg, color: job.color }}>
+                    {job.count}
+                  </span>
+                  <h3 className="h3">{job.title}</h3>
+                  {job.sample && <SampleTag />}
+                </div>
+                <p className="desc">{job.why}</p>
+                <Link href={job.href} className="btn btn-p btn-w" style={{ marginTop: "auto", color: "#fff" }}>
+                  {job.button}
+                </Link>
+              </article>
+            ))}
+          </div>
+        </section>
+
+        <section className="card">
+          <div className="card-h">
+            <div>
+              <h2 className="h2">Real girls right now</h2>
+              <p className="desc">Green means she is online.</p>
+            </div>
+          </div>
+          <div className="list">
+            {loading &&
+              [0, 1, 2, 3, 4].map((i) => (
+                <div key={i} className="li" aria-hidden="true">
+                  <Sk w={40} h={40} r={999} />
+                  <span className="grow col" style={{ gap: 8 }}>
+                    <Sk w="40%" />
+                    <Sk w="65%" h={12} />
+                  </span>
+                  <Sk w={72} h={26} r={999} />
+                </div>
+              ))}
+            {data?.girls.map((girl) => (
+              <div key={girl._id} className="li">
+                <span className="av">{girl.name.slice(0, 2).toUpperCase()}</span>
+                <span className="grow col">
+                  <span style={{ fontWeight: 600 }}>{girl.name}</span>
+                  <span className="sm mut">
+                    {[girl.partnerCode, girl.languages?.join(", ")].filter(Boolean).join(" · ")}
+                  </span>
+                </span>
+                <span className={`pill ${girl.isOnline ? "ok" : "nt"}`}>
+                  <span className="dot" />
+                  {girl.isOnline ? "Online" : "Offline"}
+                </span>
+              </div>
+            ))}
+            {data && data.girls.length === 0 && <p className="mut">No real girls yet.</p>}
+          </div>
+        </section>
+      </div>
     </AdminShell>
   );
 }

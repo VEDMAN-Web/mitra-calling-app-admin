@@ -11,11 +11,12 @@ export default function Modal({
 }) {
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-slate-900/50 px-4 py-8"
+      className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-slate-900/50 px-4 py-8 max-sm:items-end max-sm:p-0"
       onClick={onClose}
     >
+      {/* On phones this is a bottom sheet that scrolls by itself, so a tall form is never cut off. */}
       <div
-        className="w-full max-w-lg rounded-xl bg-white p-6 shadow-xl dark:bg-slate-900"
+        className="w-full max-w-lg rounded-xl bg-white p-6 shadow-xl max-sm:max-h-[88dvh] max-sm:overflow-y-auto max-sm:rounded-b-none max-sm:p-5 dark:bg-slate-900"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="mb-5 flex items-center justify-between">

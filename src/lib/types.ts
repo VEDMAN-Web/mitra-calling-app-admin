@@ -3,6 +3,7 @@ export type IdDocumentType = "aadhaar" | "driving_licence" | "passport" | "voter
 
 export interface Partner {
   _id: string;
+  partnerCode?: string;
   name: string;
   phone?: string;
   email?: string;
@@ -12,6 +13,7 @@ export interface Partner {
   avatarUrl?: string;
   assets?: string[];
   previewVideo?: string;
+  previewUrl?: string;
   videos?: string[];
   idDocument?: {
     type: IdDocumentType;
@@ -27,6 +29,7 @@ export interface Partner {
 
 export interface User {
   _id: string;
+  isGuest?: boolean;
   name: string;
   phone?: string;
   email?: string;
