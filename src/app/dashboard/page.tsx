@@ -6,6 +6,7 @@ import AdminShell from "@/components/AdminShell";
 import SampleTag from "@/components/SampleTag";
 import Sk from "@/components/Sk";
 import { adminFetch } from "@/lib/api";
+import { fetchAll, FILES_TOTAL, filesReady } from "@/lib/profile";
 import { dashboardSample, SHOW_SAMPLE } from "@/lib/sample";
 import type { Partner } from "@/lib/types";
 
@@ -17,6 +18,7 @@ type Data = {
   girlsOnline: number;
   approvals: number;
   complaints: number;
+  unfinished: number;
 };
 
 async function getJson(url: string) {
@@ -38,7 +40,10 @@ export default function DashboardPage() {
       const [users, online, all, pending, reports] = await Promise.all([
         getJson("/api/admin/users?limit=1"),
         getJson(`${GIRLS}&isOnline=true&limit=5`),
-        getJson(`${GIRLS}&limit=5`),
+        fetchAll(`${GIRLS}&limit=100`).then((list) => {
+          if (!list) throw new Error("girls");
+          return { partners: list, total: list.length };
+        }),
         getJson("/api/admin/partners/pending"),
         getJson("/api/admin/reports?status=open"),
       ]);
@@ -57,6 +62,7 @@ export default function DashboardPage() {
         girlsOnline: online.total,
         approvals: pending.partners.length,
         complaints: reports.reports.length,
+        unfinished: (all.partners as Partner[]).filter((p) => filesReady(p) < FILES_TOTAL).length,
       });
     } catch {
       setError(true);
@@ -108,14 +114,14 @@ export default function DashboardPage() {
       sample: false,
     },
     {
-      count: SHOW_SAMPLE ? dashboardSample.unfinishedProfiles : "—",
+      count: data?.unfinished ?? pending(18),
       title: "Profiles not finished",
-      why: "Some photos are missing. Open each profile and upload every file.",
+      why: "Some photos or the cover video are missing. Open each profile and upload every file.",
       button: "Finish profiles",
       href: "/profiles",
       bg: "var(--nt-bg)",
       color: "#334155",
-      sample: SHOW_SAMPLE,
+      sample: false,
     },
   ];
 

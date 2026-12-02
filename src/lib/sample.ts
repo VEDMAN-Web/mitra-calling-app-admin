@@ -8,7 +8,6 @@ export const dashboardSample = {
   money: { value: "₹18,420", note: "214 payments · ₹2,000 more than yesterday" },
   usingNow: { value: "1,284", note: "342 new people joined today" },
   calls: { value: "236", note: "Real calls with VIP girls" },
-  unfinishedProfiles: 4,
 };
 
 const spent = ["₹697", "₹99", "₹1,295", "₹49", "₹0", "₹99", "₹2,190", "₹0"];
@@ -106,8 +105,9 @@ export function sampleVipProfiles(): Partner[] {
     languages,
     verificationStatus: "approved",
     avatarUrl: files > 0 ? picture("CARD") : undefined,
-    previewUrl: files > 1 ? picture("COVER") : undefined,
-    assets: [picture("ITEM 1"), picture("ITEM 2")].slice(0, Math.max(0, files - 2)),
+    previewUrl: files > 1 ? "https://drive.google.com/file/d/sample/view" : undefined,
+    assets: [picture("PHOTO 1"), picture("PHOTO 2")].slice(0, Math.max(0, files - 2)),
+    isVip: true,
     createdAt: ago(60 * 24 * i),
   }));
 }
@@ -116,12 +116,6 @@ export const settingsSample = {
   realCallPrice: "20",
   dailyPay: "500",
   giftBonus: "0.05",
-  packs: [
-    { price: "49", diamonds: "60", shown: true },
-    { price: "99", diamonds: "120", shown: true },
-    { price: "199", diamonds: "300", shown: true },
-    { price: "499", diamonds: "1000", shown: true },
-  ],
   gifts: [
     { name: "Rose", diamonds: "10" },
     { name: "Chocolate", diamonds: "30" },

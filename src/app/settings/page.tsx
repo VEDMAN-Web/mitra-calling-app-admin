@@ -2,6 +2,7 @@
 
 import { useCallback, useLayoutEffect, useState } from "react";
 import AdminShell from "@/components/AdminShell";
+import DiamondPacks from "@/components/DiamondPacks";
 import SampleTag from "@/components/SampleTag";
 import Toast from "@/components/Toast";
 import { settingsSample } from "@/lib/sample";
@@ -39,12 +40,8 @@ export default function SettingsPage() {
   const hideToast = useCallback(() => setToast(null), []);
 
   const set = <K extends keyof typeof form>(key: K, value: (typeof form)[K]) => setForm((f) => ({ ...f, [key]: value }));
-  const setPack = (index: number, change: Partial<(typeof form.packs)[number]>) =>
-    set("packs", form.packs.map((p, i) => (i === index ? { ...p, ...change } : p)));
-
-  // Rupees per diamond, taken from the packs on this page.
-  const rate = (p: { price: string; diamonds: string }) => Number(p.price) / Number(p.diamonds);
-  const rates = form.packs.filter((p) => p.shown).map(rate).filter((r) => Number.isFinite(r) && r > 0);
+  // Rupees per diamond of the real packs, reported by the packs table below.
+  const [rates, setRates] = useState<number[]>([]);
   const price = Number(form.realCallPrice);
   const rupees =
     rates.length && price > 0
@@ -136,56 +133,7 @@ export default function SettingsPage() {
           </div>
         </section>
 
-        <section className="card flush">
-          <div className="card-h" style={{ padding: "16px 24px 0" }}>
-            <div>
-              <h2 className="h2">Diamond packs users can buy</h2>
-              <p className="desc">Shown on the Buy diamonds screen in this order. Turn a pack off to hide it without deleting it.</p>
-            </div>
-            <button
-              type="button"
-              className="btn btn-s btn-sm"
-              onClick={() => set("packs", [...form.packs, { price: "", diamonds: "", shown: false }])}
-            >
-              Add a pack
-            </button>
-          </div>
-          <div className="tscroll" style={{ borderTop: "1px solid var(--bd)" }}>
-            <table className="table packs">
-              <thead>
-                <tr>
-                  <th>Price</th>
-                  <th>Diamonds he gets</th>
-                  <th className="r">Rupees per diamond</th>
-                  <th className="act">Show in app</th>
-                </tr>
-              </thead>
-              <tbody>
-                {form.packs.map((pack, i) => (
-                  <tr key={i}>
-                    <td>
-                      <Amount label="Price" before="₹" value={pack.price} onChange={(v) => setPack(i, { price: v })} />
-                    </td>
-                    <td>
-                      <Amount label="Diamonds" after="diamonds" value={pack.diamonds} onChange={(v) => setPack(i, { diamonds: v })} />
-                    </td>
-                    <td className="r num mut per">{Number.isFinite(rate(pack)) && rate(pack) > 0 ? `₹${rate(pack).toFixed(2)}` : "—"}</td>
-                    <td className="act">
-                      <button
-                        type="button"
-                        className={`sw ${pack.shown ? "on" : ""}`}
-                        role="switch"
-                        aria-checked={pack.shown}
-                        aria-label="Show pack"
-                        onClick={() => setPack(i, { shown: !pack.shown })}
-                      />
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </section>
+        <DiamondPacks onRates={setRates} />
 
         <section className="card">
           <div className="card-h">

@@ -5,37 +5,36 @@ import Link from "next/link";
 import AdminShell from "@/components/AdminShell";
 import Icon from "@/components/icons";
 import Sk from "@/components/Sk";
-import { adminFetch } from "@/lib/api";
-import { filesReady, slots, VIP_PARTNERS } from "@/lib/profile";
+import { fetchAll, FILES_TOTAL, filesReady, VIP_PARTNERS } from "@/lib/profile";
 import { SHOW_SAMPLE, sampleVipProfiles } from "@/lib/sample";
 import type { Partner } from "@/lib/types";
 
 const tints = ["#4F46E5", "#0E7490", "#7C3AED", "#0F766E", "#B45309", "#1D4ED8", "#BE185D", "#334155"];
 const filters = [
   ["all", "All"],
-  ["live", "Live in the app"],
+  ["done", "Complete"],
   ["draft", "Not finished"],
-  ["off", "Turned off"],
 ] as const;
 type Filter = (typeof filters)[number][0];
 
-// The backend has no "turned off" state yet, so a profile is either complete or not finished.
-const stateOf = (p: Partner): Filter => (filesReady(p) === slots.length ? "live" : "draft");
+const PER_PAGE = 10;
+
+const stateOf = (p: Partner): Filter => (filesReady(p) === FILES_TOTAL ? "done" : "draft");
 
 export default function ProfilesPage() {
   const [data, setData] = useState<{ list: Partner[]; sample: boolean } | null>(null);
   const [loadError, setLoadError] = useState(false);
   const [filter, setFilter] = useState<Filter>("all");
   const [search, setSearch] = useState("");
+  const [page, setPage] = useState(1);
 
   const load = useCallback(async () => {
     setLoadError(false);
-    const res = await adminFetch(VIP_PARTNERS).catch(() => null);
-    if (!res?.ok) {
+    const list = await fetchAll(VIP_PARTNERS);
+    if (!list) {
       setLoadError(true);
       return;
     }
-    const list: Partner[] = (await res.json()).partners;
     const sample = list.length === 0 && SHOW_SAMPLE;
     setData({ list: sample ? sampleVipProfiles() : list, sample });
   }, []);
@@ -49,6 +48,9 @@ export default function ProfilesPage() {
     data?.list.filter(
       (p) => (filter === "all" || stateOf(p) === filter) && p.name.toLowerCase().includes(search.trim().toLowerCase()),
     ) ?? [];
+  const pages = Math.max(1, Math.ceil(rows.length / PER_PAGE));
+  const current = Math.min(page, pages);
+  const pageRows = rows.slice((current - 1) * PER_PAGE, current * PER_PAGE);
 
   return (
     <AdminShell>
@@ -57,8 +59,8 @@ export default function ProfilesPage() {
           <div className="ph-t">
             <h1>Profiles</h1>
             <p className="desc">
-              Real girls that users see in the app. A VIP profile belongs to a real girl. Check which profiles still have
-              files missing.
+              Real girls that users see in the app. A VIP profile belongs to a real girl. A profile is complete when she has
+              a card photo, a cover video and at least 2 gallery photos.
             </p>
           </div>
           <div className="ph-act">
@@ -96,7 +98,10 @@ export default function ProfilesPage() {
                   role="tab"
                   aria-selected={filter === key}
                   className={filter === key ? "on" : ""}
-                  onClick={() => setFilter(key)}
+                  onClick={() => {
+                    setFilter(key);
+                    setPage(1);
+                  }}
                 >
                   {label}
                 </button>
@@ -109,7 +114,10 @@ export default function ProfilesPage() {
                 placeholder="Search by name"
                 aria-label="Search profiles"
                 value={search}
-                onChange={(e) => setSearch(e.target.value)}
+                onChange={(e) => {
+                  setSearch(e.target.value);
+                  setPage(1);
+                }}
               />
             </label>
           </div>
@@ -150,9 +158,9 @@ export default function ProfilesPage() {
                       </td>
                     </tr>
                   ))}
-                {rows.map((p, i) => {
+                {pageRows.map((p, i) => {
                   const ready = filesReady(p);
-                  const missing = slots.length - ready;
+                  const missing = FILES_TOTAL - ready;
                   return (
                     <tr key={p._id}>
                       <td>
@@ -171,20 +179,27 @@ export default function ProfilesPage() {
                       <td>
                         <span className="col" style={{ gap: 6, width: 160 }}>
                           <span className="sm num">
-                            {ready} of {slots.length} files
+                            {ready} of {FILES_TOTAL} files
                           </span>
                           <span className="prog">
-                            {slots.map((slot, k) => (
-                              <i key={slot.title} className={k < ready ? "on" : ""} />
+                            {Array.from({ length: FILES_TOTAL }, (_, k) => (
+                              <i key={k} className={k < ready ? "on" : ""} />
                             ))}
                           </span>
                         </span>
                       </td>
                       <td>
-                        <span className={`pill ${missing ? "wa" : "ok"}`}>
-                          <span className="dot" />
-                          {missing ? `Not finished: ${missing} file${missing === 1 ? "" : "s"} missing` : "Live: users can see her"}
-                        </span>
+                        {p.verificationStatus !== "approved" ? (
+                          <span className="pill er">
+                            <span className="dot" />
+                            Not approved: users cannot see her
+                          </span>
+                        ) : (
+                          <span className={`pill ${missing ? "wa" : "ok"}`}>
+                            <span className="dot" />
+                            {missing ? `Not finished: ${missing} file${missing === 1 ? "" : "s"} missing` : "Complete: all files uploaded"}
+                          </span>
+                        )}
                       </td>
                       <td className="act">
                         <Link
@@ -203,6 +218,30 @@ export default function ProfilesPage() {
           </div>
           {data && rows.length === 0 && <p className="mut" style={{ padding: "16px 24px", margin: 0 }}>No profiles here.</p>}
         </section>
+
+        {pages > 1 && (
+          <div className="row" style={{ justifyContent: "space-between" }}>
+            <button
+              type="button"
+              className={`btn btn-sm ${current <= 1 ? "off" : "btn-s"}`}
+              disabled={current <= 1}
+              onClick={() => setPage(current - 1)}
+            >
+              Previous
+            </button>
+            <span className="sm mut">
+              Page {current} of {pages} · {rows.length} profiles
+            </span>
+            <button
+              type="button"
+              className={`btn btn-sm ${current >= pages ? "off" : "btn-s"}`}
+              disabled={current >= pages}
+              onClick={() => setPage(current + 1)}
+            >
+              Next
+            </button>
+          </div>
+        )}
       </div>
     </AdminShell>
   );
