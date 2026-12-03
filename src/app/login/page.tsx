@@ -4,15 +4,10 @@ import { useLayoutEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Icon from "@/components/icons";
 
-// Dev-only autofill so we don't retype credentials. Never filled in production builds.
-const DEV = process.env.NODE_ENV !== "production";
-const DEFAULT_EMAIL = DEV ? "admin@mitra.com" : "";
-const DEFAULT_PASSWORD = DEV ? "Admin@123" : "";
-
 export default function LoginPage() {
   const router = useRouter();
-  const [email, setEmail] = useState(DEFAULT_EMAIL);
-  const [password, setPassword] = useState(DEFAULT_PASSWORD);
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
   const [show, setShow] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -20,7 +15,7 @@ export default function LoginPage() {
   // Next.js keeps hidden pages in memory, so reset the password when leaving.
   useLayoutEffect(() => {
     return () => {
-      setPassword(DEFAULT_PASSWORD);
+      setPassword("");
       setShow(false);
       setError(null);
     };
