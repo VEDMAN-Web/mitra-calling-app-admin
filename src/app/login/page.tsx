@@ -6,8 +6,8 @@ import Icon from "@/components/icons";
 
 export default function LoginPage() {
   const router = useRouter();
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
+  const [emailInput, setEmailInput] = useState("");
+  const [passwordInput, setPasswordInput] = useState("");
   const [show, setShow] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -15,7 +15,7 @@ export default function LoginPage() {
   // Next.js keeps hidden pages in memory, so reset the password when leaving.
   useLayoutEffect(() => {
     return () => {
-      setPassword("");
+      setPasswordInput("");
       setShow(false);
       setError(null);
     };
@@ -23,6 +23,10 @@ export default function LoginPage() {
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    // Pasted text often carries a trailing space/newline or invisible chars; strip them.
+    const clean = (s: string) => s.replace(/[​-‍﻿]/g, "").trim();
+    const email = clean(emailInput);
+    const password = clean(passwordInput);
     if (!email || !password) {
       setError("Enter your email and password.");
       return;
@@ -74,8 +78,8 @@ export default function LoginPage() {
                 type="email"
                 autoComplete="username"
                 placeholder="e.g. admin@mitra.com"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
+                value={emailInput}
+                onChange={(e) => setEmailInput(e.target.value)}
               />
             </label>
 
@@ -89,8 +93,8 @@ export default function LoginPage() {
                   type={show ? "text" : "password"}
                   autoComplete="current-password"
                   placeholder="Your password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
+                  value={passwordInput}
+                  onChange={(e) => setPasswordInput(e.target.value)}
                 />
                 <button
                   type="button"
