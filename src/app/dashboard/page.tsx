@@ -116,7 +116,7 @@ export default function DashboardPage() {
     {
       count: data?.unfinished ?? pending(18),
       title: "Profiles not finished",
-      why: "Some photos or the cover video are missing. Open each profile and upload every file.",
+      why: "Some images or videos are missing. Open each profile and upload every file.",
       button: "Finish profiles",
       href: "/profiles",
       bg: "var(--nt-bg)",

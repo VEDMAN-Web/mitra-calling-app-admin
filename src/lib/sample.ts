@@ -107,6 +107,7 @@ export function sampleVipProfiles(): Partner[] {
     avatarUrl: files > 0 ? picture("CARD") : undefined,
     previewUrl: files > 1 ? "https://drive.google.com/file/d/sample/view" : undefined,
     assets: [picture("PHOTO 1"), picture("PHOTO 2")].slice(0, Math.max(0, files - 2)),
+    videos: files > 3 ? [1, 2, 3].map((n) => `https://drive.google.com/file/d/sample${n}/view`) : undefined,
     isVip: true,
     createdAt: ago(60 * 24 * i),
   }));

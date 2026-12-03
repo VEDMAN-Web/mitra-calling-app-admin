@@ -9,13 +9,13 @@ import Icon from "@/components/icons";
 import Sk from "@/components/Sk";
 import Toast from "@/components/Toast";
 import { adminFetch } from "@/lib/api";
-import { fileUrl, GALLERY_MAX, GALLERY_MIN, MAX_IMAGE_MB, MAX_VIDEO_MB } from "@/lib/profile";
+import { fileUrl, GALLERY_MAX, GALLERY_MIN, MAX_IMAGE_MB, MAX_VIDEO_MB, VIDEOS_COUNT } from "@/lib/profile";
 import { SHOW_SAMPLE, sampleVipProfiles } from "@/lib/sample";
 import type { Partner } from "@/lib/types";
 
 const steps = [
   ["Who is she?", "Name, age, languages"],
-  ["Photos and video", "Card, cover, gallery"],
+  ["Photos and videos", "Photo, preview, gallery, videos"],
   ["Check & publish", "Final check"],
 ];
 
@@ -88,6 +88,9 @@ type Pic = { src: string; path?: string; file?: File };
 // The cover video is stored on Google Drive, so an old one can only be opened in a new tab.
 type Cover = { drive?: string; src?: string; file?: File } | null;
 type Media = { card: Pic | null; cover: Cover; gallery: Pic[] };
+// A recorded video just picked. Old ones are on Google Drive and can only be opened in a new tab.
+type VideoPick = { file: File; src: string } | null;
+const noVideos = (): VideoPick[] => Array.from({ length: VIDEOS_COUNT }, () => null);
 
 const mediaOf = (p?: Partner): Media => ({
   card: p?.avatarUrl ? { src: fileUrl(p.avatarUrl)!, path: p.avatarUrl } : null,
@@ -111,8 +114,11 @@ function Editor({ start }: { start?: Partner }) {
   const [step, setStep] = useState(0);
   // Empty while a new girl is being added. Filled once she is saved.
   const [girl, setGirl] = useState<Partner | undefined>(start);
+  // VIP or normal. A new girl starts as VIP. This is the backend's isVip flag.
+  const [vip, setVip] = useState(start ? Boolean(start.isVip) : true);
   const [form, setForm] = useState(() => formOf(start));
   const [media, setMedia] = useState(() => mediaOf(start));
+  const [videoPicks, setVideoPicks] = useState<VideoPick[]>(noVideos);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
@@ -131,16 +137,18 @@ function Editor({ start }: { start?: Partner }) {
 
   function show(p?: Partner) {
     setGirl(p);
+    if (p) setVip(Boolean(p.isVip));
     setForm(formOf(p));
     setMedia(mediaOf(p));
+    setVideoPicks(noVideos());
     setError(null);
   }
 
   // Checks a picked file, returns a message if it cannot be used.
   function tooBig(file: File, video: boolean) {
     const limit = video ? MAX_VIDEO_MB : MAX_IMAGE_MB;
-    if (file.type.startsWith(video ? "video/" : "image/") === false) return `Pick ${video ? "a video" : "a photo"}.`;
-    if (file.size > limit * 1024 * 1024) return `${video ? "Video" : "Photo"} is too big. The limit is ${limit} MB.`;
+    if (file.type.startsWith(video ? "video/" : "image/") === false) return `Pick ${video ? "a video" : "an image"}.`;
+    if (file.size > limit * 1024 * 1024) return `${video ? "Video" : "Image"} is too big. The limit is ${limit} MB.`;
     return null;
   }
 
@@ -172,11 +180,28 @@ function Editor({ start }: { start?: Partner }) {
       if (problem) return setError(problem);
       accepted.push({ src: URL.createObjectURL(file), file });
     }
-    setError(files.length > room ? `Only ${GALLERY_MAX} gallery photos fit. The extra ones were left out.` : null);
+    setError(files.length > room ? `Only ${GALLERY_MAX} gallery images fit. The extra ones were left out.` : null);
     if (accepted.length) setMedia((m) => ({ ...m, gallery: [...m.gallery, ...accepted] }));
   }
 
+  // Videos picked together fill the boxes from the one clicked. They must be all 3, because the backend replaces the whole set.
+  function pickVideos(index: number, files: File[]) {
+    const next = [...videoPicks];
+    let slot = index;
+    for (const file of files) {
+      if (slot >= VIDEOS_COUNT) break;
+      const problem = tooBig(file, true);
+      if (problem) return setError(problem);
+      next[slot++] = { file, src: URL.createObjectURL(file) };
+    }
+    setError(files.length > VIDEOS_COUNT - index ? `Only ${VIDEOS_COUNT} videos fit. The extra ones were left out.` : null);
+    setVideoPicks(next);
+  }
+
   const original = girl?.assets ?? [];
+  const oldVideos = girl?.videos ?? [];
+  const pickedVideos = videoPicks.filter(Boolean).length;
+  const videosOk = pickedVideos === VIDEOS_COUNT || (pickedVideos === 0 && oldVideos.length >= VIDEOS_COUNT);
   const galleryChanged =
     media.gallery.some((g) => g.file) ||
     media.gallery.length !== original.length ||
@@ -191,13 +216,19 @@ function Editor({ start }: { start?: Partner }) {
       fix: "Fill in her name, age (18 or more) and languages",
       step: 0,
     },
-    { ok: Boolean(media.card), done: "Card photo is uploaded", fix: "Card photo is missing", step: 1 },
-    { ok: Boolean(media.cover), done: "Cover video is uploaded", fix: "Cover video is missing", step: 1 },
-    { ok: galleryCount >= GALLERY_MIN, done: `Gallery has ${galleryCount} photos`, fix: `Gallery needs at least ${GALLERY_MIN} photos`, step: 1 },
+    { ok: Boolean(media.card), done: "Profile photo is uploaded", fix: "Profile photo is missing", step: 1 },
+    { ok: Boolean(media.cover), done: "Preview video is uploaded", fix: "Preview video is missing", step: 1 },
+    { ok: galleryCount >= GALLERY_MIN, done: `Gallery has ${galleryCount} images`, fix: `Gallery needs at least ${GALLERY_MIN} images`, step: 1 },
+    {
+      ok: videosOk,
+      done: `${VIDEOS_COUNT} profile videos are uploaded`,
+      fix: pickedVideos > 0 ? `Pick all ${VIDEOS_COUNT} profile videos together` : `${VIDEOS_COUNT} profile videos are needed`,
+      step: 1,
+    },
   ];
   const bad = checks.filter((c) => !c.ok).length;
   const last = step === steps.length - 1;
-  const alreadyVip = Boolean(girl?.isVip);
+  const sameType = Boolean(girl) && Boolean(girl?.isVip) === vip;
   const approved = !girl || girl.verificationStatus === "approved";
 
   async function submit(publish: boolean) {
@@ -214,8 +245,12 @@ function Editor({ start }: { start?: Partner }) {
       setStep(0);
       return setError("Age must be a whole number, 18 or more.");
     }
+    if (pickedVideos > 0 && pickedVideos < VIDEOS_COUNT) {
+      setStep(1);
+      return setError(`Pick all ${VIDEOS_COUNT} profile videos together. Changing the videos replaces all of them.`);
+    }
     if (girl && galleryChanged && original.length > 0 && galleryCount === 0) {
-      return setError("Keep at least one gallery photo. The backend cannot remove all of them.");
+      return setError("Keep at least one gallery image. The backend cannot remove all of them.");
     }
 
     const fd = new FormData();
@@ -239,7 +274,8 @@ function Editor({ start }: { start?: Partner }) {
       fd.append("keepAssets", JSON.stringify(media.gallery.filter((g) => g.path).map((g) => g.path)));
       media.gallery.filter((g) => g.file).forEach((g) => fd.append("assets", g.file!));
     }
-    if (publish) fd.append("isVip", "true");
+    videoPicks.forEach((v) => v && fd.append("videos", v.file));
+    if (publish) fd.append("isVip", String(vip));
 
     setBusy(true);
     const res = await adminFetch(girl ? `/api/admin/partners/${girl._id}` : "/api/admin/partners", {
@@ -249,7 +285,16 @@ function Editor({ start }: { start?: Partner }) {
     setBusy(false);
     if (!res?.ok) {
       const message = res ? (await res.json().catch(() => null))?.message : null;
-      setError(message ?? "Could not save. Check your internet and try again.");
+      const files = [media.card?.file, media.cover?.file, ...media.gallery.map((g) => g.file), ...videoPicks.map((v) => v?.file)];
+      const megabytes = Math.round(files.reduce((sum, f) => sum + (f?.size ?? 0), 0) / 1024 / 1024);
+      if (res?.status === 413) {
+        // The server in front of the backend (nginx) has an upload size limit.
+        setError(`The server refused these files: ${megabytes} MB in one go is too much for it (error 413). Send fewer or smaller files, or ask the backend developer to raise the upload limit (nginx client_max_body_size).`);
+      } else if (res && !message && res.status >= 500) {
+        setError(`The server did not answer properly (error ${res.status}). Nothing was changed. Try again.`);
+      } else {
+        setError(message ?? "Could not save. Check your internet and try again.");
+      }
       return;
     }
     const saved: Partner | undefined = (await res.json().catch(() => null))?.partner;
@@ -284,7 +329,7 @@ function Editor({ start }: { start?: Partner }) {
           </Link>
           <h1>{girl ? `Edit ${girl.name}` : "Add a profile"}</h1>
           <p className="desc">
-            Three short steps for a real girl&apos;s VIP profile. Fill in her details, then add her photos and cover video.
+            Three short steps for a real girl&apos;s VIP profile. Fill in her details, then add her images and videos.
           </p>
         </div>
         <div className="ph-act">
@@ -332,10 +377,30 @@ function Editor({ start }: { start?: Partner }) {
               <h2 className="h2">Who is she?</h2>
               <p className="desc">
                 {girl
-                  ? `Her details. Her girl code is ${girl.partnerCode ?? "not made yet"}${girl.isVip ? " and she is a VIP." : "."}`
-                  : "Write the new girl's details. Saving the last step makes her a VIP profile."}
+                  ? `Her details. Her girl code is ${girl.partnerCode ?? "not made yet"}.`
+                  : "Write the new girl's details. The last step publishes her with the type you choose."}
               </p>
             </div>
+          </div>
+          <div className="g2" style={{ gap: 16, marginBottom: 24 }} role="radiogroup" aria-label="Profile type">
+            {(
+              [
+                [true, "VIP profile", "She is marked VIP in the app."],
+                [false, "Normal profile", "She is not marked VIP."],
+              ] as const
+            ).map(([isVip, title, note]) => (
+              <button
+                key={title}
+                type="button"
+                role="radio"
+                aria-checked={vip === isVip}
+                className={`tcard ${vip === isVip ? "on" : ""}`}
+                onClick={() => setVip(isVip)}
+              >
+                <span className="h3">{title}</span>
+                <span className="sm mut">{note}</span>
+              </button>
+            ))}
           </div>
           <div className="g2" style={{ gap: 20 }}>
             <label className="field">
@@ -383,9 +448,9 @@ function Editor({ start }: { start?: Partner }) {
         <section className="card">
           <div className="card-h">
             <div>
-              <h2 className="h2">Photos and video for her profile</h2>
+              <h2 className="h2">Photos and videos for her profile</h2>
               <p className="desc">
-                Click a box or drag a file onto it. Photos can be up to {MAX_IMAGE_MB} MB and the video up to {MAX_VIDEO_MB} MB.
+                Click a box or drag a file onto it. Images can be up to {MAX_IMAGE_MB} MB and each video up to {MAX_VIDEO_MB} MB.
                 The small phone shows where the file appears in the app.
               </p>
             </div>
@@ -394,14 +459,14 @@ function Editor({ start }: { start?: Partner }) {
           <div className="up-top">
             <div className="col" style={{ gap: 12 }}>
               <UpHead
-                title="Card photo"
-                where="The small photo in the list of girls on the Home tab."
+                title="Profile photo"
+                where="Her main photo. It is the small photo in the list of girls on the Home tab."
                 zone={[0, 1, 0]}
                 chip={media.card ? "Added" : "Needed"}
                 ok={Boolean(media.card)}
               />
               <Dropzone
-                label="Card photo"
+                label="Profile photo"
                 accept="image/*"
                 src={media.card?.src}
                 saved={Boolean(media.card)}
@@ -412,14 +477,14 @@ function Editor({ start }: { start?: Partner }) {
             </div>
             <div className="col" style={{ gap: 12 }}>
               <UpHead
-                title="Cover video"
-                where="The short clip at the top when a user opens her profile."
+                title="Preview video"
+                where="A short preview clip at the top when a user opens her profile."
                 zone={[1, 0, 0]}
                 chip={media.cover ? "Added" : "Needed"}
                 ok={Boolean(media.cover)}
               />
               <Dropzone
-                label="Cover video"
+                label="Preview video"
                 accept="video/*"
                 video
                 src={media.cover?.file ? media.cover.src : undefined}
@@ -439,8 +504,8 @@ function Editor({ start }: { start?: Partner }) {
           <div className="up-gallery">
             <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", gap: 8, alignItems: "flex-start" }}>
               <UpHead
-                title="Gallery photos"
-                where={`Shown in the gallery under her cover. Add at least ${GALLERY_MIN}, up to ${GALLERY_MAX}.`}
+                title="Gallery images"
+                where={`Shown in the gallery on her profile. Add at least ${GALLERY_MIN}, up to ${GALLERY_MAX}.`}
                 zone={[0, 0, 1]}
                 chip={`${galleryCount} of ${GALLERY_MAX}`}
                 ok={galleryCount >= GALLERY_MIN}
@@ -450,7 +515,7 @@ function Editor({ start }: { start?: Partner }) {
               {media.gallery.map((g, i) => (
                 <Dropzone
                   key={g.src}
-                  label={`Gallery photo ${i + 1}`}
+                  label={`Gallery image ${i + 1}`}
                   accept="image/*"
                   src={g.src}
                   saved
@@ -463,12 +528,49 @@ function Editor({ start }: { start?: Partner }) {
               ))}
               {galleryCount < GALLERY_MAX && (
                 <Dropzone
-                  label="Add gallery photos"
+                  label="Add gallery images"
                   accept="image/*"
                   multiple
                   onFiles={pickMany}
                 />
               )}
+            </div>
+          </div>
+
+          <div className="up-gallery">
+            <UpHead
+              title="Profile videos"
+              where={`${VIDEOS_COUNT} profile videos of her. They are recorded videos, not live calls, and users see them that way. Changing them replaces all ${VIDEOS_COUNT}, so pick all ${VIDEOS_COUNT} together.`}
+              zone={[0, 1, 0]}
+              chip={`${pickedVideos > 0 ? pickedVideos : oldVideos.length} of ${VIDEOS_COUNT}`}
+              ok={videosOk}
+            />
+            <div className="up-tiles">
+              {videoPicks.map((pick, i) => {
+                const old = pickedVideos === 0 ? oldVideos[i] : undefined;
+                return (
+                  <div key={i} className="col" style={{ gap: 8 }}>
+                    <Dropzone
+                      label={`Profile video ${i + 1}`}
+                      accept="video/*"
+                      video
+                      multiple
+                      src={pick?.src}
+                      saved={Boolean(pick || old)}
+                      badge={String(i + 1)}
+                      name={pick?.file.name ?? (old ? "Uploaded on Google Drive" : undefined)}
+                      size={pick?.file.size}
+                      onFiles={(files) => pickVideos(i, files)}
+                      onRemove={pick ? () => setVideoPicks((list) => list.map((v, k) => (k === i ? null : v))) : undefined}
+                    />
+                    {old && (
+                      <a href={old} target="_blank" rel="noreferrer" className="sm" style={{ fontWeight: 600 }}>
+                        Watch video {i + 1}
+                      </a>
+                    )}
+                  </div>
+                );
+              })}
             </div>
           </div>
         </section>
@@ -511,7 +613,7 @@ function Editor({ start }: { start?: Partner }) {
                 Delete this girl
               </h2>
               <p className="desc">
-                This deletes her whole account with her photos and video. She cannot log in again and it cannot be undone.
+                This deletes her whole account with her images and videos. She cannot log in again and it cannot be undone.
               </p>
             </div>
             <button type="button" className="btn btn-d" onClick={() => setDeleting(true)}>
@@ -535,7 +637,7 @@ function Editor({ start }: { start?: Partner }) {
           disabled={busy || Boolean(last && bad)}
           onClick={() => (last ? submit(true) : setStep(step + 1))}
         >
-          {busy ? "Saving…" : last ? (alreadyVip ? "Save changes" : "Publish as VIP") : "Next step"}
+          {busy ? "Saving…" : last ? (sameType ? "Save changes" : vip ? "Publish as VIP" : "Publish as normal") : "Next step"}
         </button>
       </div>
 
@@ -609,7 +711,7 @@ function Dropzone({
   return (
     <div className="pic">
       <label
-        className={`dz ${saved ? "filled" : ""} ${over ? "over" : ""}`}
+        className={`dz ${saved ? "filled" : ""} ${src ? "media" : ""} ${over ? "over" : ""}`}
         onDragOver={(e) => {
           e.preventDefault();
           setOver(true);
@@ -620,12 +722,19 @@ function Dropzone({
           setOver(false);
           onFiles([...e.dataTransfer.files]);
         }}
+        // Written here too, so the whole picture shows (not cropped) even when the page still has an old stylesheet.
+        style={src ? { background: "#E8ECF2" } : undefined}
       >
-        {src && (video ? <video src={src} muted playsInline preload="metadata" /> : <img src={src} alt={label} />)}
+        {src &&
+          (video ? (
+            <video src={src} muted playsInline preload="metadata" style={{ objectFit: "contain" }} />
+          ) : (
+            <img src={src} alt={label} style={{ objectFit: "contain" }} />
+          ))}
         {badge && <span className="dz-badge">{badge}</span>}
         <span className="dz-in">
           <Icon name={video ? "video" : "image"} size={24} />
-          <span className="dz-t">{saved ? "Replace" : multiple ? "Add photos" : video ? "Add video" : "Add photo"}</span>
+          <span className="dz-t">{saved ? "Replace" : video ? (multiple ? "Add videos" : "Add video") : multiple ? "Add images" : "Add image"}</span>
           {!saved && <span className="sm">or drag {multiple ? "them" : "it"} here</span>}
           {name && (
             <span className="sm dz-n">
@@ -662,7 +771,7 @@ function DeleteDialog({ name, onClose, onConfirm }: { name: string; onClose: () 
   return (
     <Dialog title={`Delete ${name}?`} onClose={() => !busy && onClose()}>
       <p className="desc">
-        Her whole account, photos and video will be deleted for good. She cannot log in again. This cannot be undone.
+        Her whole account, images and videos will be deleted for good. She cannot log in again. This cannot be undone.
       </p>
       <div className="modal-b">
         <label className="field">

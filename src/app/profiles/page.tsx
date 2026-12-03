@@ -5,7 +5,7 @@ import Link from "next/link";
 import AdminShell from "@/components/AdminShell";
 import Icon from "@/components/icons";
 import Sk from "@/components/Sk";
-import { fetchAll, FILES_TOTAL, filesReady, VIP_PARTNERS } from "@/lib/profile";
+import { fetchAll, FILES_TOTAL, filesReady, NORMAL_PARTNERS, VIP_PARTNERS } from "@/lib/profile";
 import { SHOW_SAMPLE, sampleVipProfiles } from "@/lib/sample";
 import type { Partner } from "@/lib/types";
 
@@ -22,7 +22,8 @@ const PER_PAGE = 10;
 const stateOf = (p: Partner): Filter => (filesReady(p) === FILES_TOTAL ? "done" : "draft");
 
 export default function ProfilesPage() {
-  const [data, setData] = useState<{ list: Partner[]; sample: boolean } | null>(null);
+  const [data, setData] = useState<{ vip: Partner[]; normal: Partner[]; sample: boolean } | null>(null);
+  const [tab, setTab] = useState<"vip" | "normal">("vip");
   const [loadError, setLoadError] = useState(false);
   const [filter, setFilter] = useState<Filter>("all");
   const [search, setSearch] = useState("");
@@ -30,13 +31,13 @@ export default function ProfilesPage() {
 
   const load = useCallback(async () => {
     setLoadError(false);
-    const list = await fetchAll(VIP_PARTNERS);
-    if (!list) {
+    const [vip, normal] = await Promise.all([fetchAll(VIP_PARTNERS), fetchAll(NORMAL_PARTNERS)]);
+    if (!vip || !normal) {
       setLoadError(true);
       return;
     }
-    const sample = list.length === 0 && SHOW_SAMPLE;
-    setData({ list: sample ? sampleVipProfiles() : list, sample });
+    const sample = vip.length === 0 && normal.length === 0 && SHOW_SAMPLE;
+    setData({ vip: sample ? sampleVipProfiles() : vip, normal, sample });
   }, []);
 
   useEffect(() => {
@@ -45,7 +46,7 @@ export default function ProfilesPage() {
   }, [load]);
 
   const rows =
-    data?.list.filter(
+    (tab === "vip" ? data?.vip : data?.normal)?.filter(
       (p) => (filter === "all" || stateOf(p) === filter) && p.name.toLowerCase().includes(search.trim().toLowerCase()),
     ) ?? [];
   const pages = Math.max(1, Math.ceil(rows.length / PER_PAGE));
@@ -59,8 +60,8 @@ export default function ProfilesPage() {
           <div className="ph-t">
             <h1>Profiles</h1>
             <p className="desc">
-              Real girls that users see in the app. A VIP profile belongs to a real girl. A profile is complete when she has
-              a card photo, a cover video and at least 2 gallery photos.
+              Every girl that users see in the app. A VIP profile is marked VIP, a normal profile is not. A profile is complete when she has
+              a profile photo, a preview video, at least 2 gallery images and 3 profile videos.
             </p>
           </div>
           <div className="ph-act">
@@ -70,13 +71,32 @@ export default function ProfilesPage() {
           </div>
         </header>
 
-        {data?.sample && <div className="alert in">There is no VIP profile yet. These are sample profiles to show the design.</div>}
+        {data?.sample && <div className="alert in">There is no profile yet. These are sample profiles to show the design.</div>}
 
-        <div className="tcard on" style={{ cursor: "default", alignSelf: "flex-start" }}>
-          <span className="h3">
-            VIP profiles <span className="pill nt">{data?.list.length ?? "…"}</span>
-          </span>
-          <span className="sm mut">A real girl takes the call when she is free.</span>
+        <div className="g2" role="tablist" aria-label="Profile type">
+          {(
+            [
+              ["vip", "VIP profiles", "Girls marked VIP.", data?.vip.length],
+              ["normal", "Normal profiles", "Girls who are not marked VIP.", data?.normal.length],
+            ] as const
+          ).map(([key, title, note, count]) => (
+            <button
+              key={key}
+              type="button"
+              role="tab"
+              aria-selected={tab === key}
+              className={`tcard ${tab === key ? "on" : ""}`}
+              onClick={() => {
+                setTab(key);
+                setPage(1);
+              }}
+            >
+              <span className="h3">
+                {title} <span className="pill nt">{count ?? "…"}</span>
+              </span>
+              <span className="sm mut">{note}</span>
+            </button>
+          ))}
         </div>
 
         {loadError && (
