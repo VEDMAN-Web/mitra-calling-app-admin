@@ -1,12 +1,16 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useState } from "react";
 import Link from "next/link";
 import AdminShell from "@/components/AdminShell";
+import DeleteGirlDialog from "@/components/DeleteGirlDialog";
+import ImportCsvDialog from "@/components/ImportCsvDialog";
 import Icon from "@/components/icons";
 import Sk from "@/components/Sk";
-import { fetchAll, FILES_TOTAL, filesReady, NORMAL_PARTNERS, VIP_PARTNERS } from "@/lib/profile";
-import { SHOW_SAMPLE, sampleVipProfiles } from "@/lib/sample";
+import Toast from "@/components/Toast";
+import { adminFetch } from "@/lib/api";
+import { ALL_PARTNERS, fetchAll, FILES_TOTAL, filesReady } from "@/lib/profile";
+import { SHOW_SAMPLE, sampleProfiles } from "@/lib/sample";
 import type { Partner } from "@/lib/types";
 
 const tints = ["#4F46E5", "#0E7490", "#7C3AED", "#0F766E", "#B45309", "#1D4ED8", "#BE185D", "#334155"];
@@ -22,22 +26,24 @@ const PER_PAGE = 10;
 const stateOf = (p: Partner): Filter => (filesReady(p) === FILES_TOTAL ? "done" : "draft");
 
 export default function ProfilesPage() {
-  const [data, setData] = useState<{ vip: Partner[]; normal: Partner[]; sample: boolean } | null>(null);
-  const [tab, setTab] = useState<"vip" | "normal">("vip");
+  const [data, setData] = useState<{ list: Partner[]; sample: boolean } | null>(null);
   const [loadError, setLoadError] = useState(false);
   const [filter, setFilter] = useState<Filter>("all");
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
+  const [deleting, setDeleting] = useState<Partner | null>(null);
+  const [importing, setImporting] = useState(false);
+  const [toast, setToast] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setLoadError(false);
-    const [vip, normal] = await Promise.all([fetchAll(VIP_PARTNERS), fetchAll(NORMAL_PARTNERS)]);
-    if (!vip || !normal) {
+    const list = await fetchAll(ALL_PARTNERS);
+    if (!list) {
       setLoadError(true);
       return;
     }
-    const sample = vip.length === 0 && normal.length === 0 && SHOW_SAMPLE;
-    setData({ vip: sample ? sampleVipProfiles() : vip, normal, sample });
+    const sample = list.length === 0 && SHOW_SAMPLE;
+    setData({ list: sample ? sampleProfiles() : list, sample });
   }, []);
 
   useEffect(() => {
@@ -45,10 +51,56 @@ export default function ProfilesPage() {
     load();
   }, [load]);
 
+  // Next.js keeps hidden pages in memory, so close popups when leaving.
+  useLayoutEffect(() => {
+    return () => {
+      setDeleting(null);
+      setImporting(false);
+      setToast(null);
+    };
+  }, []);
+  const hideToast = useCallback(() => setToast(null), []);
+  const closeDelete = useCallback(() => setDeleting(null), []);
+  const closeImport = useCallback(() => setImporting(false), []);
+  const importDone = useCallback(
+    (created: number) => {
+      setImporting(false);
+      if (created > 0) {
+        setToast(`${created} girl${created === 1 ? "" : "s"} imported.`);
+        load();
+      }
+    },
+    [load],
+  );
+
+  async function remove() {
+    const girl = deleting;
+    if (!girl) return;
+    if (data?.sample) {
+      setDeleting(null);
+      setToast("Sample profile: nothing was deleted.");
+      return;
+    }
+    const res = await adminFetch(`/api/admin/partners/${girl._id}`, { method: "DELETE" }).catch(() => null);
+    setDeleting(null);
+    if (!res?.ok) {
+      setToast("Could not delete her. Try again.");
+      return;
+    }
+    setData((d) => d && { ...d, list: d.list.filter((p) => p._id !== girl._id) });
+    setToast(`${girl.name} was deleted.`);
+  }
+
   const rows =
-    (tab === "vip" ? data?.vip : data?.normal)?.filter(
+    data?.list.filter(
       (p) => (filter === "all" || stateOf(p) === filter) && p.name.toLowerCase().includes(search.trim().toLowerCase()),
     ) ?? [];
+  const doneCount = data?.list.filter((p) => stateOf(p) === "done").length ?? 0;
+  const counts: Record<Filter, number | undefined> = {
+    all: data?.list.length,
+    done: data ? doneCount : undefined,
+    draft: data ? data.list.length - doneCount : undefined,
+  };
   const pages = Math.max(1, Math.ceil(rows.length / PER_PAGE));
   const current = Math.min(page, pages);
   const pageRows = rows.slice((current - 1) * PER_PAGE, current * PER_PAGE);
@@ -60,11 +112,14 @@ export default function ProfilesPage() {
           <div className="ph-t">
             <h1>Profiles</h1>
             <p className="desc">
-              Every girl that users see in the app. A VIP profile is marked VIP, a normal profile is not. A profile is complete when she has
-              a profile photo, a preview video, at least 2 gallery images and 3 profile videos.
+              Every girl that users see in the app. A profile is complete when she has a profile photo, a preview video and at
+              least 3 gallery images. Profile videos and reels are optional.
             </p>
           </div>
           <div className="ph-act">
+            <button type="button" className="btn btn-s" onClick={() => setImporting(true)}>
+              Import CSV
+            </button>
             <Link href="/profiles/editor" className="btn btn-p" style={{ color: "#fff" }}>
               Add a profile
             </Link>
@@ -72,32 +127,6 @@ export default function ProfilesPage() {
         </header>
 
         {data?.sample && <div className="alert in">There is no profile yet. These are sample profiles to show the design.</div>}
-
-        <div className="g2" role="tablist" aria-label="Profile type">
-          {(
-            [
-              ["vip", "VIP profiles", "Girls marked VIP.", data?.vip.length],
-              ["normal", "Normal profiles", "Girls who are not marked VIP.", data?.normal.length],
-            ] as const
-          ).map(([key, title, note, count]) => (
-            <button
-              key={key}
-              type="button"
-              role="tab"
-              aria-selected={tab === key}
-              className={`tcard ${tab === key ? "on" : ""}`}
-              onClick={() => {
-                setTab(key);
-                setPage(1);
-              }}
-            >
-              <span className="h3">
-                {title} <span className="pill nt">{count ?? "…"}</span>
-              </span>
-              <span className="sm mut">{note}</span>
-            </button>
-          ))}
-        </div>
 
         {loadError && (
           <div className="alert er" role="alert" style={{ alignItems: "center", justifyContent: "space-between" }}>
@@ -124,6 +153,7 @@ export default function ProfilesPage() {
                   }}
                 >
                   {label}
+                  {counts[key] !== undefined && ` · ${counts[key]}`}
                 </button>
               ))}
             </div>
@@ -197,14 +227,23 @@ export default function ProfilesPage() {
                         </span>
                       </td>
                       <td>
-                        <span className="col" style={{ gap: 6, width: 160 }}>
+                        <span className="col" style={{ gap: 6, width: 210 }}>
                           <span className="sm num">
-                            {ready} of {FILES_TOTAL} files
+                            {ready} of {FILES_TOTAL} needed files
                           </span>
                           <span className="prog">
                             {Array.from({ length: FILES_TOTAL }, (_, k) => (
                               <i key={k} className={k < ready ? "on" : ""} />
                             ))}
+                          </span>
+                          <span className="sm mut">
+                            {[
+                              p.previewUrl && "Preview",
+                              `${p.videos?.length ?? 0} video${p.videos?.length === 1 ? "" : "s"}`,
+                              `${p.reels?.length ?? 0} reel${p.reels?.length === 1 ? "" : "s"}`,
+                            ]
+                              .filter(Boolean)
+                              .join(" · ")}
                           </span>
                         </span>
                       </td>
@@ -212,12 +251,16 @@ export default function ProfilesPage() {
                         {p.verificationStatus !== "approved" ? (
                           <span className="pill er">
                             <span className="dot" />
-                            Not approved: users cannot see her
+                            {p.verificationStatus === "rejected"
+                              ? "Rejected: users cannot see her"
+                              : p.verificationStatus === "in_review"
+                                ? "Waiting for approval: users cannot see her"
+                                : "Not approved: users cannot see her"}
                           </span>
                         ) : (
                           <span className={`pill ${missing ? "wa" : "ok"}`}>
                             <span className="dot" />
-                            {missing ? `Not finished: ${missing} file${missing === 1 ? "" : "s"} missing` : "Complete: all files uploaded"}
+                            {missing ? `Not finished: ${missing} needed file${missing === 1 ? "" : "s"} missing` : "Complete: all needed files uploaded"}
                           </span>
                         )}
                       </td>
@@ -228,7 +271,17 @@ export default function ProfilesPage() {
                           style={missing ? { color: "#fff" } : { color: "var(--tx)" }}
                         >
                           {missing ? "Finish now" : "Edit"}
-                        </Link>
+                        </Link>{" "}
+                        <button
+                          type="button"
+                          className="icon-btn"
+                          style={{ color: "var(--er)", verticalAlign: "middle" }}
+                          aria-label={`Delete ${p.name}`}
+                          title="Delete"
+                          onClick={() => setDeleting(p)}
+                        >
+                          <Icon name="trash" />
+                        </button>
                       </td>
                     </tr>
                   );
@@ -263,6 +316,9 @@ export default function ProfilesPage() {
           </div>
         )}
       </div>
+      {importing && <ImportCsvDialog onClose={closeImport} onDone={importDone} />}
+      {deleting && <DeleteGirlDialog name={deleting.name} onClose={closeDelete} onConfirm={remove} />}
+      <Toast text={toast} onDone={hideToast} />
     </AdminShell>
   );
 }

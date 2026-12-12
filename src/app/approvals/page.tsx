@@ -36,12 +36,14 @@ function initials(name: string) {
     .toUpperCase();
 }
 
-function signedUp(createdAt: string) {
+function ago(createdAt: string) {
   const minutes = Math.max(0, Math.floor((Date.now() - new Date(createdAt).getTime()) / 60000));
   const [n, unit] =
     minutes < 60 ? [minutes, "minute"] : minutes < 1440 ? [Math.floor(minutes / 60), "hour"] : [Math.floor(minutes / 1440), "day"];
-  return `signed up ${n} ${unit}${n === 1 ? "" : "s"} ago`;
+  return `${n} ${unit}${n === 1 ? "" : "s"} ago`;
 }
+
+const signedUp = (createdAt: string) => `signed up ${ago(createdAt)}`;
 
 /** Same shape as the real screen, so nothing jumps when the data arrives. */
 function ApprovalSkeleton() {
@@ -87,7 +89,8 @@ export default function ApprovalsPage() {
   const [partners, setPartners] = useState<Partner[] | null>(null);
   const [loadError, setLoadError] = useState(false);
   const [sample, setSample] = useState(false); // made-up girls, shown only when nobody is really waiting
-  const [index, setIndex] = useState(0);
+  // The girl being checked. Empty means the list of waiting girls is shown.
+  const [selectedId, setSelectedId] = useState<string | null>(null);
   // Answers belong to one partner, so they can never carry over to the next one.
   const [check, setCheck] = useState<{ id: string; answers: Answers; reason?: string }>({ id: "", answers: unanswered });
   const [busy, setBusy] = useState(false);
@@ -128,8 +131,8 @@ export default function ApprovalsPage() {
   }, [zoom]);
 
   const total = partners?.length ?? 0;
-  const position = Math.min(index, Math.max(0, total - 1));
-  const current = partners?.[position];
+  const position = partners?.findIndex((p) => p._id === selectedId) ?? -1;
+  const current = position >= 0 ? partners?.[position] : undefined;
 
   const answers = current && check.id === current._id ? check.answers : unanswered;
   const anyNo = answers.some((a) => a === false);
@@ -149,16 +152,19 @@ export default function ApprovalsPage() {
     setNotice(null);
   }
 
-  function go(to: number) {
-    setIndex(to);
+  /** Opens the girl at this place in the list, or the list itself when there is none. */
+  function go(to: number | null) {
+    setSelectedId(to === null ? null : (partners?.[to]._id ?? null));
     setCheck({ id: "", answers: unanswered });
     setNotice(null);
+    window.scrollTo({ top: 0 });
   }
 
   async function decide(action: "approve" | "reject") {
     if (!current) return;
     if (sample) {
       setPartners((list) => list?.filter((p) => p._id !== current._id) ?? null);
+      setSelectedId(null);
       setCheck({ id: "", answers: unanswered });
       setNotice({ tone: "in", text: `Sample girl: nothing was saved.` });
       window.scrollTo({ top: 0 });
@@ -177,6 +183,7 @@ export default function ApprovalsPage() {
       return;
     }
     setPartners((list) => list?.filter((p) => p._id !== current._id) ?? null);
+    setSelectedId(null);
     setCheck({ id: "", answers: unanswered });
     setNotice({ tone: "in", text: `${current.name} was ${action === "approve" ? "approved" : "rejected"}.` });
     window.scrollTo({ top: 0 });
@@ -214,17 +221,27 @@ export default function ApprovalsPage() {
           <div className="ph-t">
             <h1>Approve new girls</h1>
             <p className="desc">
-              Girls who signed up in the Partner app and are waiting. Look at one girl at a time, answer the 3 questions,
-              then approve or reject her.
+              {current
+                ? "Look at her ID and selfie, answer the 3 questions, then approve or reject her."
+                : "Girls who signed up in the Partner app and are waiting. Pick a girl to check her ID and selfie, then approve or reject her."}
             </p>
           </div>
-          {current && (
-            <div className="ph-act">
-              <span className="pill nt count">
-                Girl {position + 1} of {total}
-              </span>
-            </div>
-          )}
+          <div className="ph-act">
+            {current ? (
+              <>
+                <button type="button" className="btn btn-s" disabled={busy} onClick={() => go(null)}>
+                  <Icon name="left" />
+                  Back to the list
+                </button>
+                <span className="pill nt count">
+                  Girl {position + 1} of {total}
+                </span>
+              </>
+            ) : (
+              partners &&
+              total > 0 && <span className="pill nt count">{total} waiting</span>
+            )}
+          </div>
         </header>
 
         {sample && total > 0 && (
@@ -255,6 +272,59 @@ export default function ApprovalsPage() {
               New sign ups from the Partner app will show up here.
             </p>
           </div>
+        )}
+
+        {partners && total > 0 && !current && (
+          <section className="card flush">
+            <div className="tscroll">
+              <table className="table">
+                <thead>
+                  <tr>
+                    <th>Girl</th>
+                    <th>Signed up</th>
+                    <th>ID and selfie</th>
+                    <th className="act">
+                      <span className="sr-only">Action</span>
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {partners.map((p, i) => {
+                    const photosOk = Boolean(p.idDocument?.imageUrl && p.selfieImageUrl);
+                    return (
+                      <tr key={p._id}>
+                        <td>
+                          <span className="who">
+                            <span className="av">{initials(p.name)}</span>
+                            <span className="col">
+                              <span className="nm" style={{ overflowWrap: "anywhere" }}>
+                                {p.name}
+                              </span>
+                              <span className="sm mut" style={{ overflowWrap: "anywhere" }}>
+                                {p.phone ? maskPhone(p.phone) : (p.email ?? "No phone or email")}
+                              </span>
+                            </span>
+                          </span>
+                        </td>
+                        <td>{ago(p.createdAt)}</td>
+                        <td>
+                          <span className={`pill ${photosOk ? "ok" : "wa"}`}>
+                            <span className="dot" />
+                            {photosOk ? "Both uploaded" : "A photo is missing"}
+                          </span>
+                        </td>
+                        <td className="act">
+                          <button type="button" className="btn btn-p btn-sm" onClick={() => go(i)}>
+                            Review
+                          </button>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </section>
         )}
 
         {current && (

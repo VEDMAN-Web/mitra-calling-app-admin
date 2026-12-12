@@ -162,7 +162,7 @@ a{color:var(--p-h)}a:hover{color:var(--p-700)}
 .yn button.yes{border-color:var(--ok);background:var(--ok-bg);color:#166534}
 .yn button.no{border-color:var(--er);background:var(--er-bg);color:#991B1B}
 .quote{padding:12px 16px;border-left:4px solid var(--bd2);border-radius:0 var(--r) var(--r) 0;background:var(--sf2)}
-.prog{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+.prog{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}
 .prog i{display:block;height:8px;border-radius:4px;background:var(--bd)}
 .prog i.on{background:var(--p)}.prog i.end{background:#334155}
 .flow{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr));gap:16px;margin:0;padding:0;list-style:none}
@@ -245,7 +245,7 @@ a,button,select{touch-action:manipulation}
  .sb{padding:10px 16px;gap:0}
  .sb-brand{padding:0}
  .sb-logo{width:36px;height:36px}
- .sb-nav{position:fixed;left:0;right:0;bottom:0;z-index:30;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:0;overflow:visible;padding:6px 2px calc(6px + env(safe-area-inset-bottom));background:var(--sf);border-top:1px solid var(--bd);box-shadow:0 -4px 16px rgba(15,23,42,.06)}
+ .sb-nav{position:fixed;left:0;right:0;bottom:0;z-index:30;display:grid;grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:minmax(64px,1fr);gap:0;overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;scrollbar-width:none;padding:6px 2px calc(6px + env(safe-area-inset-bottom));background:var(--sf);border-top:1px solid var(--bd);box-shadow:0 -4px 16px rgba(15,23,42,.06)}
  .sb-i{position:relative;flex-direction:column;justify-content:center;gap:3px;min-width:0;min-height:52px;padding:0;font-size:11px;line-height:14px;color:var(--tx3)}
  .sb-i:hover,.sb-i.on,.sb-i.on:hover{background:none}
  .sb-i.on,.sb-i.on:hover{color:var(--p-h)}
@@ -381,7 +381,7 @@ a,button,select{touch-action:manipulation}
 .swl{display:inline-flex;align-items:center;gap:8px}
 .only-sm{display:none}
 .gift{padding:16px;border-radius:var(--r);background:var(--sf2)}
-.table.profiles .prog{grid-template-columns:repeat(4,minmax(0,1fr))}
+.table.profiles .prog{grid-template-columns:repeat(5,minmax(0,1fr))}
 .steps li{display:flex}
 .drop.upload{position:relative;overflow:hidden;aspect-ratio:auto;height:200px}
 .drop.upload img,.drop.upload video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
@@ -433,11 +433,12 @@ a,button,select{touch-action:manipulation}
 
 /* Upload boxes in the profile editor. */
 @layer components {
-.up-top{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:28px}
-.up-gallery{display:flex;flex-direction:column;gap:12px;margin-top:28px;padding-top:24px;border-top:1px solid var(--line)}
-.up-head{display:flex;align-items:flex-start;gap:12px;min-width:0}
+.up-stack{display:flex;flex-direction:column;gap:20px}
+.up-gallery{display:flex;flex-direction:column;gap:16px;padding:20px;border:1px solid var(--bd);border-radius:var(--r);background:var(--sf)}
+.up-head{display:flex;align-items:flex-start;gap:14px;min-width:0}
+.up-head .desc{max-width:720px}
 .up-head .phone{width:36px;height:68px;padding:4px;border-radius:9px;gap:3px}
-.up-tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:14px}
+.up-tiles{display:grid;grid-template-columns:repeat(auto-fill,170px);gap:16px;align-items:start}
 .dz{position:relative;display:flex;align-items:center;justify-content:center;overflow:hidden;border:2px dashed var(--bd2);border-radius:var(--r);background:var(--sf2);color:var(--tx2);text-align:center;cursor:pointer;transition:border-color .15s,background-color .15s,color .15s}
 .dz:hover,.dz.over{border-color:var(--p);background:var(--p-50);color:var(--p-h)}
 .dz.over{border-style:solid;box-shadow:0 0 0 4px var(--p-100)}
@@ -451,11 +452,70 @@ a,button,select{touch-action:manipulation}
 .dz-badge{position:absolute;top:8px;left:8px;z-index:2;display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:999px;background:var(--tx);color:#fff;font-size:13px;font-weight:700}
 .dz input{position:absolute;width:1px;height:1px;opacity:0}
 .dz:focus-within{outline:3px solid #A5B4FC;outline-offset:2px}
-.up-top .dz{height:300px}
 .up-tiles .dz{aspect-ratio:3/4}
 @media (max-width:600px){
- .up-top{gap:22px}
- .up-top .dz{height:240px}
+ .up-gallery{padding:14px}
  .up-tiles{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+}
+}
+
+/* Chats: read-only chat history. List on the left, conversation on the right. */
+@layer components {
+.chat{display:grid;grid-template-columns:minmax(300px,380px) minmax(0,1fr);gap:24px;height:calc(100vh / var(--z) - 190px);min-height:480px}
+.chat-list,.chat-pane{display:flex;flex-direction:column;min-height:0;padding:0;overflow:hidden}
+.chat-list-h{flex:none;padding:16px;border-bottom:1px solid var(--bd)}
+.chat-list-b{flex:1;min-height:0;overflow-y:auto}
+.cv{display:flex;align-items:center;gap:12px;width:100%;padding:14px 16px;border:0;border-bottom:1px solid var(--line);background:transparent;text-align:left;cursor:pointer}
+.cv:hover{background:var(--sf2)}
+.cv.on{background:var(--p-50)}
+.cv .col{flex:1;min-width:0}
+.cv .nm,.cv .with{overflow-wrap:anywhere}
+.cv .nm{font-weight:600}
+.cv .with{color:var(--tx2)}
+.cv .pv{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cv .when{flex:none;align-self:flex-start;font-size:13px;line-height:20px;color:var(--tx3)}
+.av.pic{overflow:hidden;padding:0}
+.av.pic img{width:100%;height:100%;object-fit:cover}
+.chat-pane-h{flex:none;display:flex;align-items:center;gap:12px;padding:14px 16px;border-bottom:1px solid var(--bd)}
+.chat-pane-h .col{flex:1;min-width:0}
+.chat-back{display:none}
+.chat-msgs{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:6px;padding:16px;background:var(--sf2)}
+.chat-day{align-self:center;margin:10px 0 4px;padding:2px 12px;border-radius:999px;background:var(--nt-bg);font-size:13px;line-height:20px;font-weight:600;color:var(--tx2)}
+.msg{max-width:min(78%,520px);padding:8px 12px;border-radius:16px;overflow-wrap:anywhere;white-space:pre-wrap}
+.msg.user{align-self:flex-start;background:var(--sf);border:1px solid var(--bd);border-bottom-left-radius:4px}
+.msg.partner{align-self:flex-end;background:var(--p);color:#fff;border-bottom-right-radius:4px}
+.msg .t{display:block;margin-top:2px;font-size:12px;line-height:16px;text-align:right;opacity:.7}
+.msg img{display:block;max-width:100%;max-height:320px;margin-bottom:4px;border-radius:10px;cursor:zoom-in}
+.msg .from{display:block;margin-bottom:2px;font-size:12px;line-height:16px;font-weight:700;color:var(--p-h)}
+.msg.partner .from{color:#fff;opacity:.85}
+.msg-gone{display:block;margin-bottom:4px;padding:18px 24px;border-radius:10px;background:var(--nt-bg);font-size:14px;color:var(--tx3);text-align:center}
+.msg.partner .msg-gone{background:rgba(255,255,255,.18);color:#fff}
+.msg-call{align-self:center;display:inline-flex;align-items:center;gap:8px;padding:6px 14px;border-radius:999px;background:var(--wa-bg);color:var(--wa-tx);font-size:14px;line-height:20px;font-weight:600}
+.chat-ro{flex:none;padding:10px 16px;border-top:1px solid var(--bd);font-size:14px;line-height:20px;color:var(--tx3);text-align:center}
+.chat-empty{flex:1;display:flex;align-items:center;justify-content:center;padding:24px;text-align:center;color:var(--tx2)}
+.chat-more{align-self:center;flex:none}
+@media (max-width:1100px){
+ .chat{grid-template-columns:minmax(0,1fr);height:calc(100dvh - 230px);min-height:420px}
+ .chat.open .chat-list,.chat:not(.open) .chat-pane{display:none}
+ .chat-back{display:inline-flex}
+}
+@media (max-width:600px){
+ .msg{max-width:88%}
+}
+}
+
+/* Profile editor: a file that is already saved, and a box that is busy. */
+@layer components {
+.tile{position:relative;overflow:hidden;aspect-ratio:3/4;border:1px solid var(--bd);border-radius:var(--r);background:#E8ECF2}
+.tile img,.tile video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+.dz.disabled{opacity:.55;cursor:progress}
+.dz.disabled:hover{border-color:var(--bd2);background:var(--sf2);color:var(--tx2)}
+.dz.filled.disabled:hover{border-color:var(--bd);background:#E8ECF2;color:var(--p-700)}
+}
+
+/* Diamond packs: room between the right-aligned "per diamond" price and the Best value switch (desktop only; phones stack the cells). */
+@layer components {
+@media (min-width:961px){
+ .table.packs th:nth-child(5),.table.packs td.c-sw{padding-left:56px}
 }
 }

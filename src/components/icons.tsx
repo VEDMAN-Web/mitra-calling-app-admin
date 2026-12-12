@@ -61,6 +61,7 @@ const paths = {
       <path d="M10 11v6M14 11v6" />
     </>
   ),
+  chat: <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />,
   menu: <path d="M4 6h16M4 12h16M4 18h16" />,
   check: <path d="m5 12 5 5L20 7" />,
   close: <path d="M18 6 6 18M6 6l12 12" />,

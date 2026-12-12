@@ -1,0 +1,4 @@
+name,phone,email,age,languages,bio,avatarUrl,selfieUrl,previewUrl,videos,reels
+Riya Sharma,9876543210,riya.sharma@example.com,24,Hindi|English,Love music and travel,https://res.cloudinary.com/demo/image/upload/sample.jpg,https://res.cloudinary.com/demo/image/upload/sample.jpg,https://res.cloudinary.com/demo/video/upload/dog.mp4,https://res.cloudinary.com/demo/video/upload/dog.mp4|https://res.cloudinary.com/demo/video/upload/dog.mp4|https://res.cloudinary.com/demo/video/upload/dog.mp4,https://res.cloudinary.com/demo/video/upload/dog.mp4|https://res.cloudinary.com/demo/video/upload/dog.mp4|https://res.cloudinary.com/demo/video/upload/dog.mp4
+Simran Kaur,9876543211,simran.kaur@example.com,26,Punjabi|Hindi,Dance enthusiast,https://res.cloudinary.com/demo/image/upload/sample.jpg,,https://res.cloudinary.com/demo/video/upload/dog.mp4,,
+Priya Verma,,priya.verma@example.com,22,English,,,,,,

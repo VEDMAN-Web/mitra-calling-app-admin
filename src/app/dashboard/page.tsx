@@ -27,8 +27,8 @@ async function getJson(url: string) {
   return res.json();
 }
 
-// Real girls are the approved VIP partners.
-const GIRLS = "/api/admin/partners?isVip=true&verificationStatus=approved";
+// Real girls are the approved partners.
+const GIRLS = "/api/admin/partners?verificationStatus=approved";
 
 export default function DashboardPage() {
   const [data, setData] = useState<Data | null>(null);
@@ -86,7 +86,7 @@ export default function DashboardPage() {
     {
       label: "Real girls online",
       value: data ? `${data.girlsOnline} of ${data.girlsTotal}` : pending(96),
-      note: "Approved VIP girls",
+      note: "Approved girls",
       sample: false,
     },
     { label: "Calls today", ...made(dashboardSample.calls) },
@@ -105,9 +105,9 @@ export default function DashboardPage() {
     },
     {
       count: data?.complaints ?? pending(18),
-      title: "Complaints to check",
-      why: "A girl reported a user for bad behaviour. Read what happened, then close it or block the user.",
-      button: "Open complaints",
+      title: "Reports to check",
+      why: "A girl or a user reported bad behaviour. Read what happened, then close the report or delete the reported account.",
+      button: "Open reports",
       href: "/reports",
       bg: "var(--er-bg)",
       color: "#991B1B",
