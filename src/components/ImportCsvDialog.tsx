@@ -1,0 +1,242 @@
+"use client";
+
+import { useState } from "react";
+import Dialog from "@/components/Dialog";
+import Icon from "@/components/icons";
+import { adminFetch } from "@/lib/api";
+
+const MAX_MB = 5;
+const SAMPLE_URL = "/partners-import-example.csv";
+const KNOWN = ["name", "phone", "email", "age", "languages", "bio", "avatarurl", "imageurl", "selfieurl", "previewurl", "videos", "reels"];
+
+type Result = {
+  created: number;
+  failed: number;
+  partners?: { row: number; id: string; name: string }[];
+  errors?: { row: number; error: string }[];
+};
+
+type Picked = { file: File; rows: number; blanks: number; unknown: string[]; problem: string | null };
+
+/** Reads CSV text into rows of cells. Handles quotes, commas and line breaks inside quotes, and a leading BOM. */
+function parseCsv(text: string): string[][] {
+  const rows: string[][] = [];
+  let row: string[] = [];
+  let cell = "";
+  let quoted = false;
+  const src = text.replace(/^\uFEFF/, "");
+  for (let i = 0; i < src.length; i++) {
+    const c = src[i];
+    if (quoted) {
+      if (c === '"' && src[i + 1] === '"') {
+        cell += '"';
+        i++;
+      } else if (c === '"') quoted = false;
+      else cell += c;
+    } else if (c === '"') quoted = true;
+    else if (c === ",") {
+      row.push(cell);
+      cell = "";
+    } else if (c === "\n" || c === "\r") {
+      if (c === "\r" && src[i + 1] === "\n") i++;
+      row.push(cell);
+      cell = "";
+      if (row.some((v) => v.trim())) rows.push(row);
+      row = [];
+    } else cell += c;
+  }
+  row.push(cell);
+  if (row.some((v) => v.trim())) rows.push(row);
+  return rows;
+}
+
+async function inspect(file: File): Promise<Picked> {
+  const base = { file, rows: 0, blanks: 0, unknown: [] as string[] };
+  if (!/\.csv$/i.test(file.name)) return { ...base, problem: "This is not a .csv file." };
+  if (file.size === 0) return { ...base, problem: "This file is empty." };
+  if (file.size > MAX_MB * 1024 * 1024) return { ...base, problem: `This file is too big. The limit is ${MAX_MB} MB.` };
+
+  const [header = [], ...data] = parseCsv(await file.text());
+  const names = header.map((h) => h.trim().toLowerCase());
+  const nameAt = names.indexOf("name");
+  if (nameAt < 0) return { ...base, problem: "The first row must be the column names, and one of them must be “name”." };
+  if (data.length === 0) return { ...base, problem: "There are no girls in this file, only the column names." };
+  return {
+    ...base,
+    rows: data.length,
+    blanks: data.filter((r) => !r[nameAt]?.trim()).length,
+    unknown: header.filter((h, i) => h.trim() && !KNOWN.includes(names[i])),
+    problem: null,
+  };
+}
+
+/** Add many girls from one CSV file. The backend copies every picture and video link into our own storage. */
+export default function ImportCsvDialog({ onClose, onDone }: { onClose: () => void; onDone: (created: number) => void }) {
+  const [picked, setPicked] = useState<Picked | null>(null);
+  const [sending, setSending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [result, setResult] = useState<Result | null>(null);
+  const [over, setOver] = useState(false);
+
+  async function choose(file?: File) {
+    if (!file) return;
+    setError(null);
+    setPicked(await inspect(file));
+  }
+
+  async function send() {
+    if (!picked || picked.problem) return;
+    setSending(true);
+    setError(null);
+    const fd = new FormData();
+    fd.append("file", picked.file);
+    const res = await adminFetch("/api/admin/partners/bulk", { method: "POST", body: fd }).catch(() => null);
+    setSending(false);
+    if (!res) return setError("Could not reach the server. Check your internet and try again.");
+    if (res.status === 413) return setError("The server refused this file because it is too big (error 413).");
+    const body = await res.json().catch(() => null);
+    if (!res.ok) return setError(body?.message ?? `The server did not answer properly (error ${res.status}). Try again.`);
+    setResult(body as Result);
+  }
+
+  const close = () => (result ? onDone(result.created) : onClose());
+
+  return (
+    <Dialog title="Import girls from a CSV file" onClose={() => !sending && close()}>
+      {result ? (
+        <>
+          <div className="modal-b">
+            <div className="row" style={{ flexWrap: "wrap", gap: 8 }}>
+              <span className={`pill ${result.created ? "ok" : "nt"}`}>{result.created} added</span>
+              <span className={`pill ${result.failed ? "er" : "nt"}`}>{result.failed} not added</span>
+            </div>
+            {result.created > 0 && (
+              <p className="desc">
+                The new girls are in the Profiles list. Gallery images are not part of the CSV, so open each girl and add at least
+                3, then approve her.
+              </p>
+            )}
+            {result.errors && result.errors.length > 0 && (
+              <div className="col" style={{ gap: 8 }}>
+                <span className="lbl">These rows were skipped</span>
+                <span className="hint">Row 1 is the line with the column names, so the first girl is row 2.</span>
+                <ul className="col" style={{ gap: 6, margin: 0, paddingLeft: 20, maxHeight: 220, overflowY: "auto" }}>
+                  {result.errors.map((e, i) => (
+                    <li key={i} className="sm" style={{ overflowWrap: "anywhere" }}>
+                      <b>Row {e.row}:</b> {e.error}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </div>
+          <div className="modal-f">
+            <button type="button" className="btn btn-p" onClick={close}>
+              Done
+            </button>
+          </div>
+        </>
+      ) : (
+        <>
+          <p className="desc">
+            One girl per row. Only <b>name</b> is needed; every other column is optional. Pictures and videos must be links the server
+            can open; each one is copied into our own storage.
+          </p>
+          <div className="modal-b">
+            <label
+              className={`dz ${picked && !picked.problem ? "filled" : ""} ${over ? "over" : ""} ${sending ? "disabled" : ""}`}
+              style={{ height: 140 }}
+              onDragOver={(e) => {
+                e.preventDefault();
+                if (!sending) setOver(true);
+              }}
+              onDragLeave={() => setOver(false)}
+              onDrop={(e) => {
+                e.preventDefault();
+                setOver(false);
+                if (!sending) choose(e.dataTransfer.files[0]);
+              }}
+            >
+              <span className="dz-in">
+                <Icon name="image" size={24} />
+                <span className="dz-t">{picked ? "Choose another file" : "Choose a CSV file"}</span>
+                <span className="sm">or drag it here · up to {MAX_MB} MB</span>
+                {picked && <span className="sm dz-n">{picked.file.name}</span>}
+              </span>
+              <input
+                type="file"
+                accept=".csv,text/csv"
+                disabled={sending}
+                aria-label="CSV file"
+                onChange={(e) => {
+                  choose(e.target.files?.[0]);
+                  e.target.value = "";
+                }}
+              />
+            </label>
+
+            {picked?.problem && (
+              <div className="alert er" role="alert">
+                {picked.problem}
+              </div>
+            )}
+            {picked && !picked.problem && (
+              <div className="col" style={{ gap: 6 }}>
+                <span className="sm">
+                  <b>{picked.rows}</b> girl{picked.rows === 1 ? "" : "s"} found in this file.
+                </span>
+                {picked.blanks > 0 && (
+                  <span className="sm" style={{ color: "var(--wa-tx)" }}>
+                    {picked.blanks} row{picked.blanks === 1 ? " has" : "s have"} no name and will be skipped.
+                  </span>
+                )}
+                {picked.unknown.length > 0 && (
+                  <span className="sm mut">Not used: {picked.unknown.join(", ")}.</span>
+                )}
+              </div>
+            )}
+
+            <details className="sm">
+              <summary style={{ cursor: "pointer", fontWeight: 600 }}>Which columns can I use?</summary>
+              <div className="col mut" style={{ gap: 6, marginTop: 8 }}>
+                <span>
+                  <b>name</b> (needed), phone, email, age, bio
+                </span>
+                <span>
+                  <b>Several values in one cell</b>, with a <b>|</b> between them: <b>languages</b> (<code>Hindi|English</code>),{" "}
+                  <b>videos</b> and <b>reels</b> (<code>link1|link2|link3</code>)
+                </span>
+                <span>
+                  <b>One link only</b>: avatarUrl (profile photo), selfieUrl, previewUrl (preview video)
+                </span>
+                <span>A girl whose phone or email is already used is skipped.</span>
+              </div>
+            </details>
+            <a href={SAMPLE_URL} download className="sm" style={{ fontWeight: 600 }}>
+              Download a sample CSV
+            </a>
+
+            {error && (
+              <div className="alert er" role="alert">
+                {error}
+              </div>
+            )}
+            {sending && (
+              <div className="alert in" role="status">
+                Importing… the server is copying the pictures and videos, so this can take a few minutes. Please keep this window open.
+              </div>
+            )}
+          </div>
+          <div className="modal-f">
+            <button type="button" className="btn btn-s" onClick={onClose} disabled={sending}>
+              Cancel
+            </button>
+            <button type="button" className="btn btn-p" disabled={sending || !picked || Boolean(picked.problem)} onClick={send}>
+              {sending ? "Importing…" : picked && !picked.problem ? `Import ${picked.rows} girl${picked.rows === 1 ? "" : "s"}` : "Import"}
+            </button>
+          </div>
+        </>
+      )}
+    </Dialog>
+  );
+}

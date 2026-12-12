@@ -12,7 +12,9 @@ const links: { href: string; label: string; short: string; icon: IconName }[] = 
   { href: "/profiles", label: "Profiles", short: "Profiles", icon: "image" },
   { href: "/approvals", label: "Approve girls", short: "Approve", icon: "shield" },
   { href: "/users", label: "App users", short: "Users", icon: "users" },
-  { href: "/reports", label: "Complaints", short: "Reports", icon: "flag" },
+  { href: "/chats", label: "Chats", short: "Chats", icon: "chat" },
+  { href: "/calls", label: "Calls", short: "Calls", icon: "video" },
+  { href: "/reports", label: "Reports", short: "Reports", icon: "flag" },
   { href: "/settings", label: "Prices & timings", short: "Settings", icon: "sliders" },
 ];
 

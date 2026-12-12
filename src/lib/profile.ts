@@ -8,27 +8,25 @@ export function fileUrl(path?: string) {
   return /^(https?:|data:|blob:)/.test(path) ? path : `${BACKEND_URL}${path}`;
 }
 
-// What the backend can store for one girl: a profile photo (avatar), one preview video (previewVideo), up to 5 gallery images (assets) and up to 3 profile videos (videos).
+// What the backend keeps for one girl, and how each part is added. Every upload takes ONE file per request.
+//   profile photo   avatar          1 image, replaced when a new one is sent     (needed)
+//   gallery images  assets          at least 3, at most 5, 2 MB each             (needed)
+//   preview video   preview-video   1 video, replaced when a new one is sent     (needed)
+//   profile videos  videos          any number, 100 MB each                      (optional)
+//   reels           reels           any number, 50 MB each                       (optional)
+export const GALLERY_MIN = 3;
 export const GALLERY_MAX = 5;
-export const GALLERY_MIN = 2;
-export const MAX_IMAGE_MB = 10;
-export const MAX_VIDEO_MB = 200;
+export const MAX_AVATAR_MB = 10; // the backend states no limit for the profile photo; this keeps uploads sensible
+export const MAX_GALLERY_MB = 2;
+export const MAX_PREVIEW_MB = 100; // the backend states no limit for the preview video; same as profile videos
+export const MAX_VIDEO_MB = 100;
+export const MAX_REEL_MB = 50;
 
-/** Files a profile needs before it is complete: profile photo, preview video, 2 gallery images and 3 profile videos. */
-export const FILES_TOTAL = 5;
-
-/** The backend keeps up to 3 recorded profile videos, and a profile needs all 3. */
-export const VIDEOS_COUNT = 3;
+/** Files a profile needs before it is complete: the profile photo, the preview video and the first 3 gallery images. */
+export const FILES_TOTAL = 2 + GALLERY_MIN;
 
 export function filesReady(p: Partner) {
-  const gallery = p.assets?.length ?? 0;
-  return [
-    Boolean(p.avatarUrl),
-    Boolean(p.previewUrl),
-    gallery >= 1,
-    gallery >= GALLERY_MIN,
-    (p.videos?.length ?? 0) >= VIDEOS_COUNT,
-  ].filter(Boolean).length;
+  return (p.avatarUrl ? 1 : 0) + (p.previewUrl ? 1 : 0) + Math.min(p.assets?.length ?? 0, GALLERY_MIN);
 }
 
 /** Gets every page of a partner list (the backend sends at most 100 at a time). Returns null if a page fails. */
@@ -44,5 +42,4 @@ export async function fetchAll(url: string): Promise<Partner[] | null> {
   return all;
 }
 
-export const VIP_PARTNERS = "/api/admin/partners?isVip=true&limit=100";
-export const NORMAL_PARTNERS = "/api/admin/partners?isVip=false&limit=100";
+export const ALL_PARTNERS = "/api/admin/partners?limit=100";

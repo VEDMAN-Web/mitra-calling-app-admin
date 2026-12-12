@@ -1,10 +1,12 @@
 "use client";
 
-import { useCallback, useLayoutEffect, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useState } from "react";
 import AdminShell from "@/components/AdminShell";
 import DiamondPacks from "@/components/DiamondPacks";
 import SampleTag from "@/components/SampleTag";
+import Sk from "@/components/Sk";
 import Toast from "@/components/Toast";
+import { adminFetch } from "@/lib/api";
 import { settingsSample } from "@/lib/sample";
 
 /** A number box with a word before or after it. */
@@ -42,7 +44,49 @@ export default function SettingsPage() {
   const set = <K extends keyof typeof form>(key: K, value: (typeof form)[K]) => setForm((f) => ({ ...f, [key]: value }));
   // Rupees per diamond of the real packs, reported by the packs table below.
   const [rates, setRates] = useState<number[]>([]);
-  const price = Number(form.realCallPrice);
+
+  // The price of a call per minute is real: it is read from and saved to the backend on its own.
+  const [savedRate, setSavedRate] = useState<number | null>(null);
+  const [rateText, setRateText] = useState("");
+  const [rateError, setRateError] = useState(false);
+  const [savingRate, setSavingRate] = useState(false);
+
+  const loadRate = useCallback(async () => {
+    setRateError(false);
+    const res = await adminFetch("/api/admin/call-rates").catch(() => null);
+    const rate = res?.ok ? Number((await res.json()).callRates?.ratePerMinute) : NaN;
+    if (!Number.isFinite(rate)) return setRateError(true);
+    setSavedRate(rate);
+    setRateText(String(rate));
+  }, []);
+
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- standard fetch-on-mount
+    loadRate();
+  }, [loadRate]);
+
+  const price = Number(rateText);
+  const rateValid = rateText.trim() !== "" && Number.isFinite(price) && price >= 0;
+  const rateChanged = savedRate !== null && rateText.trim() !== String(savedRate);
+
+  async function saveRate() {
+    if (!rateValid) return setToast("Write the price as a number, 0 or more.");
+    setSavingRate(true);
+    const res = await adminFetch("/api/admin/call-rates", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ratePerMinute: price }),
+    }).catch(() => null);
+    setSavingRate(false);
+    if (!res?.ok) {
+      const message = res ? (await res.json().catch(() => null))?.message : null;
+      return setToast(message ?? "Could not save the price. Try again.");
+    }
+    setSavedRate(price);
+    setRateText(String(price));
+    setToast("Call price saved. It is used from the next call.");
+  }
+
   const rupees =
     rates.length && price > 0
       ? `About ₹${Math.round(price * Math.min(...rates))} to ₹${Math.round(price * Math.max(...rates))} per minute`
@@ -90,12 +134,37 @@ export default function SettingsPage() {
           </div>
           <div className="setrow">
             <div>
-              <span className="h3">Real call with a VIP girl</span>
-              <p className="desc">Taken every minute while he talks to a real girl.</p>
+              <span className="h3">Video call with a girl</span>
+              <p className="desc">Taken every minute while he talks to a girl. This price is live: press Save price after you change it.</p>
             </div>
             <div className="field">
-              <Amount big label="Real call price" after="diamonds" value={form.realCallPrice} onChange={(v) => set("realCallPrice", v)} />
-              <span className="hint">{rupees}</span>
+              {savedRate === null && !rateError ? (
+                <Sk h={56} r={12} />
+              ) : rateError ? (
+                <div className="alert er" role="alert" style={{ alignItems: "center", justifyContent: "space-between" }}>
+                  Could not load the price.
+                  <button type="button" className="btn btn-s btn-sm" onClick={loadRate}>
+                    Try again
+                  </button>
+                </div>
+              ) : (
+                <>
+                  <Amount big label="Call price per minute" after="diamonds per minute" value={rateText} onChange={setRateText} />
+                  <span className="hint" style={rateText.trim() !== "" && !rateValid ? { color: "var(--er)" } : undefined}>
+                    {rateText.trim() !== "" && !rateValid ? "Write a number, 0 or more." : rupees}
+                  </span>
+                  <span className="row" style={{ gap: 8, marginTop: 4 }}>
+                    <button type="button" className="btn btn-p btn-sm" disabled={!rateChanged || !rateValid || savingRate} onClick={saveRate}>
+                      {savingRate ? "Saving…" : "Save price"}
+                    </button>
+                    {rateChanged && (
+                      <button type="button" className="btn btn-s btn-sm" disabled={savingRate} onClick={() => setRateText(String(savedRate))}>
+                        Undo
+                      </button>
+                    )}
+                  </span>
+                </>
+              )}
             </div>
           </div>
         </section>

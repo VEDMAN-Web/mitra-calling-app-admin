@@ -35,3 +35,17 @@ export async function callBackend(path: string, init?: RequestInit) {
 export async function callBackendForm(path: string, init?: RequestInit) {
   return proxyToBackend(path, init);
 }
+
+/** Sends one uploaded file on to the backend. The backend's upload endpoints take one file per request. */
+export async function forwardUpload(req: Request, path: string) {
+  const formData = await req.formData();
+  return callBackendForm(path, { method: "POST", body: formData });
+}
+
+/** For paths like /assets/{index}: only a plain number is allowed, so nothing else can be slipped into the backend URL. */
+export function isIndex(value: string) {
+  return /^\d+$/.test(value);
+}
+
+export const badIndex = () =>
+  new Response(JSON.stringify({ message: "Invalid index" }), { status: 400, headers: { "Content-Type": "application/json" } });

@@ -49,7 +49,6 @@ export default function PartnersPage() {
   const [searchInput, setSearchInput] = useState("");
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<"" | VerificationStatus>("");
-  const [vipOnly, setVipOnly] = useState(false);
   const [onlineOnly, setOnlineOnly] = useState(false);
 
   const [actioningId, setActioningId] = useState<string | null>(null);
@@ -71,7 +70,6 @@ export default function PartnersPage() {
     const params = new URLSearchParams({ page: String(page), limit: String(LIMIT) });
     if (search) params.set("search", search);
     if (statusFilter) params.set("verificationStatus", statusFilter);
-    if (vipOnly) params.set("isVip", "true");
     if (onlineOnly) params.set("isOnline", "true");
 
     const res = await fetch(`/api/admin/partners?${params}`);
@@ -90,7 +88,7 @@ export default function PartnersPage() {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- standard fetch-on-mount/filter-change
     loadPartners();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [page, search, statusFilter, vipOnly, onlineOnly]);
+  }, [page, search, statusFilter, onlineOnly]);
 
   function handleSearchSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -181,21 +179,6 @@ export default function PartnersPage() {
             type="button"
             onClick={() => {
               setPage(1);
-              setVipOnly((v) => !v);
-            }}
-            className={`rounded-lg border px-3 py-2 text-sm font-medium transition-colors ${
-              vipOnly
-                ? "border-fuchsia-200 bg-fuchsia-50 text-fuchsia-700 dark:border-fuchsia-800 dark:bg-fuchsia-950/40 dark:text-fuchsia-300"
-                : "border-slate-300 text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
-            }`}
-          >
-            VIP only
-          </button>
-
-          <button
-            type="button"
-            onClick={() => {
-              setPage(1);
               setOnlineOnly((v) => !v);
             }}
             className={`rounded-lg border px-3 py-2 text-sm font-medium transition-colors ${
@@ -264,11 +247,6 @@ export default function PartnersPage() {
                       <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${statusStyles[partner.verificationStatus]}`}>
                         {statusLabels[partner.verificationStatus]}
                       </span>
-                      {partner.isVip && (
-                        <span className="rounded-full bg-purple-100 px-2 py-0.5 text-xs font-medium text-purple-700 dark:bg-purple-900/40 dark:text-purple-300">
-                          VIP
-                        </span>
-                      )}
                       {partner.isOnline && (
                         <span className="flex items-center gap-1 rounded-full bg-green-100 px-2 py-0.5 text-xs font-medium text-green-700 dark:bg-green-900/40 dark:text-green-300">
                           <span className="h-1.5 w-1.5 rounded-full bg-green-600" /> Online
@@ -461,7 +439,6 @@ function PartnerFormModal({
   const [age, setAge] = useState(partner?.age ? String(partner.age) : "");
   const [languages, setLanguages] = useState(partner?.languages?.join(", ") ?? "");
   const [bio, setBio] = useState(partner?.bio ?? "");
-  const [isVip, setIsVip] = useState(partner?.isVip ?? false);
   const [isOnline, setIsOnline] = useState(partner?.isOnline ?? false);
   const [avatar, setAvatar] = useState<File | null>(null);
   const [assets, setAssets] = useState<File[]>([]);
@@ -486,7 +463,6 @@ function PartnerFormModal({
       .filter(Boolean)
       .forEach((lang) => fd.append("languages", lang));
     if (bio) fd.append("bio", bio);
-    fd.append("isVip", String(isVip));
     if (partner) fd.append("isOnline", String(isOnline));
     if (avatar) fd.append("avatar", avatar);
     assets.forEach((file) => fd.append("assets", file));
@@ -599,15 +575,6 @@ function PartnerFormModal({
         </div>
 
         <div className="flex items-center gap-6">
-          <label className="flex items-center gap-2 text-sm text-slate-700 dark:text-slate-300">
-            <input
-              type="checkbox"
-              checked={isVip}
-              onChange={(e) => setIsVip(e.target.checked)}
-              className="h-4 w-4 rounded border-slate-300 text-fuchsia-600 focus:ring-fuchsia-500 dark:border-slate-600 dark:bg-slate-800"
-            />
-            VIP
-          </label>
           {partner && (
             <label className="flex items-center gap-2 text-sm text-slate-700 dark:text-slate-300">
               <input

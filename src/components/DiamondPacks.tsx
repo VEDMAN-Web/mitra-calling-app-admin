@@ -17,6 +17,7 @@ type Pack = {
 };
 
 // What the admin is typing. Numbers stay as text until they are saved.
+// The "Unlocks VIP" switch is hidden in the screen. The value each pack already has is kept and sent back unchanged when a row is saved.
 type Draft = { label: string; price: string; diamonds: string; bestValue: boolean; vipUnlock: boolean };
 
 const draftOf = (p: Pack): Draft => ({
@@ -139,7 +140,6 @@ export default function DiamondPacks({ onRates }: { onRates?: (rates: number[]) 
               <th>Diamonds he gets</th>
               <th className="r">₹ per diamond</th>
               <th>Best value</th>
-              <th>Unlocks VIP</th>
               <th className="act">
                 <span className="sr-only">Actions</span>
               </th>
@@ -195,19 +195,6 @@ export default function DiamondPacks({ onRates }: { onRates?: (rates: number[]) 
                         onClick={() => change(pack._id, { bestValue: !d.bestValue })}
                       />
                       <span className="sm only-sm">Best value tag</span>
-                    </span>
-                  </td>
-                  <td className="c-sw">
-                    <span className="swl">
-                      <button
-                        type="button"
-                        className={`sw ${d.vipUnlock ? "on" : ""}`}
-                        role="switch"
-                        aria-checked={d.vipUnlock}
-                        aria-label="Unlocks VIP"
-                        onClick={() => change(pack._id, { vipUnlock: !d.vipUnlock })}
-                      />
-                      <span className="sm only-sm">Unlocks VIP</span>
                     </span>
                   </td>
                   <td className="act c-act">
