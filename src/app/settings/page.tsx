@@ -45,19 +45,36 @@ export default function SettingsPage() {
   // Rupees per diamond of the real packs, reported by the packs table below.
   const [rates, setRates] = useState<number[]>([]);
 
-  // The price of a call per minute is real: it is read from and saved to the backend on its own.
+  // Call price & partner INR-per-diamond rates are real and persisted via /api/admin/call-rates.
   const [savedRate, setSavedRate] = useState<number | null>(null);
   const [rateText, setRateText] = useState("");
+  const [savedCallInr, setSavedCallInr] = useState<number | null>(null);
+  const [callInrText, setCallInrText] = useState("");
+  const [savedGiftInr, setSavedGiftInr] = useState<number | null>(null);
+  const [giftInrText, setGiftInrText] = useState("");
   const [rateError, setRateError] = useState(false);
   const [savingRate, setSavingRate] = useState(false);
 
   const loadRate = useCallback(async () => {
     setRateError(false);
     const res = await adminFetch("/api/admin/call-rates").catch(() => null);
-    const rate = res?.ok ? Number((await res.json()).callRates?.ratePerMinute) : NaN;
-    if (!Number.isFinite(rate)) return setRateError(true);
+    const data = res?.ok ? ((await res.json()).callRates as {
+      ratePerMinute?: number;
+      partnerInrPerCallDiamond?: number;
+      partnerInrPerGiftDiamond?: number;
+    }) : null;
+    const rate = Number(data?.ratePerMinute);
+    const callInr = Number(data?.partnerInrPerCallDiamond);
+    const giftInr = Number(data?.partnerInrPerGiftDiamond);
+    if (!Number.isFinite(rate) || !Number.isFinite(callInr) || !Number.isFinite(giftInr)) {
+      return setRateError(true);
+    }
     setSavedRate(rate);
     setRateText(String(rate));
+    setSavedCallInr(callInr);
+    setCallInrText(String(callInr));
+    setSavedGiftInr(giftInr);
+    setGiftInrText(String(giftInr));
   }, []);
 
   useEffect(() => {
@@ -69,22 +86,57 @@ export default function SettingsPage() {
   const rateValid = rateText.trim() !== "" && Number.isFinite(price) && price >= 0;
   const rateChanged = savedRate !== null && rateText.trim() !== String(savedRate);
 
-  async function saveRate() {
-    if (!rateValid) return setToast("Write the price as a number, 0 or more.");
+  const callInr = Number(callInrText);
+  const callInrValid = callInrText.trim() !== "" && Number.isFinite(callInr) && callInr >= 0;
+  const callInrChanged = savedCallInr !== null && callInrText.trim() !== String(savedCallInr);
+
+  const giftInr = Number(giftInrText);
+  const giftInrValid = giftInrText.trim() !== "" && Number.isFinite(giftInr) && giftInr >= 0;
+  const giftInrChanged = savedGiftInr !== null && giftInrText.trim() !== String(savedGiftInr);
+
+  async function saveRates(payload: {
+    ratePerMinute?: number;
+    partnerInrPerCallDiamond?: number;
+    partnerInrPerGiftDiamond?: number;
+  }, successMsg: string) {
     setSavingRate(true);
     const res = await adminFetch("/api/admin/call-rates", {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ ratePerMinute: price }),
+      body: JSON.stringify(payload),
     }).catch(() => null);
     setSavingRate(false);
     if (!res?.ok) {
       const message = res ? (await res.json().catch(() => null))?.message : null;
-      return setToast(message ?? "Could not save the price. Try again.");
+      return setToast(message ?? "Could not save the rate. Try again.");
     }
-    setSavedRate(price);
-    setRateText(String(price));
-    setToast("Call price saved. It is used from the next call.");
+    const updated = (await res.json()).callRates as {
+      ratePerMinute: number;
+      partnerInrPerCallDiamond: number;
+      partnerInrPerGiftDiamond: number;
+    };
+    setSavedRate(updated.ratePerMinute);
+    setRateText(String(updated.ratePerMinute));
+    setSavedCallInr(updated.partnerInrPerCallDiamond);
+    setCallInrText(String(updated.partnerInrPerCallDiamond));
+    setSavedGiftInr(updated.partnerInrPerGiftDiamond);
+    setGiftInrText(String(updated.partnerInrPerGiftDiamond));
+    setToast(successMsg);
+  }
+
+  function saveRate() {
+    if (!rateValid) return setToast("Write the price as a number, 0 or more.");
+    void saveRates({ ratePerMinute: price }, "Call price saved. It is used from the next call.");
+  }
+
+  function savePartnerCallInr() {
+    if (!callInrValid) return setToast("Write the call rupee rate as a number, 0 or more.");
+    void saveRates({ partnerInrPerCallDiamond: callInr }, "Partner call diamond rate saved.");
+  }
+
+  function savePartnerGiftInr() {
+    if (!giftInrValid) return setToast("Write the gift rupee rate as a number, 0 or more.");
+    void saveRates({ partnerInrPerGiftDiamond: giftInr }, "Partner gift diamond rate saved.");
   }
 
   const rupees =
@@ -190,14 +242,88 @@ export default function SettingsPage() {
           </div>
           <div className="setrow">
             <div>
-              <span className="h3">Gift bonus</span>
-              <p className="desc">Paid for every diamond users spend on gifts for her.</p>
+              <span className="h3">Call diamond pay</span>
+              <p className="desc">Live INR paid to a real girl for each call diamond deducted from the user.</p>
             </div>
             <div className="field">
-              <Amount big label="Gift bonus" before="₹" after="per diamond" value={form.giftBonus} onChange={(v) => set("giftBonus", v)} />
-              <span className="hint" style={{ color: "var(--wa)", fontWeight: 600 }}>
-                Temporary number. Waiting for the Super admin to decide.
-              </span>
+              {savedCallInr === null && !rateError ? (
+                <Sk h={56} r={12} />
+              ) : rateError ? (
+                <div className="alert er" role="alert" style={{ alignItems: "center", justifyContent: "space-between" }}>
+                  Could not load the rate.
+                  <button type="button" className="btn btn-s btn-sm" onClick={loadRate}>
+                    Try again
+                  </button>
+                </div>
+              ) : (
+                <>
+                  <Amount big label="Call rupee per diamond" before="₹" after="per diamond" value={callInrText} onChange={setCallInrText} />
+                  <span className="hint" style={callInrText.trim() !== "" && !callInrValid ? { color: "var(--er)" } : undefined}>
+                    {callInrText.trim() !== "" && !callInrValid
+                      ? "Write a number, 0 or more."
+                      : rateValid
+                        ? `= ₹${(price * callInr).toFixed(2)} per minute (at ${price} diamonds/min)`
+                        : "—"}
+                  </span>
+                  <span className="row" style={{ gap: 8, marginTop: 4 }}>
+                    <button
+                      type="button"
+                      className="btn btn-p btn-sm"
+                      disabled={!callInrChanged || !callInrValid || savingRate}
+                      onClick={savePartnerCallInr}
+                    >
+                      {savingRate ? "Saving…" : "Save rate"}
+                    </button>
+                    {callInrChanged && (
+                      <button type="button" className="btn btn-s btn-sm" disabled={savingRate} onClick={() => setCallInrText(String(savedCallInr))}>
+                        Undo
+                      </button>
+                    )}
+                  </span>
+                </>
+              )}
+            </div>
+          </div>
+          <div className="setrow">
+            <div>
+              <span className="h3">Gift bonus</span>
+              <p className="desc">Live INR paid to a real girl for every diamond users spend on gifts for her.</p>
+            </div>
+            <div className="field">
+              {savedGiftInr === null && !rateError ? (
+                <Sk h={56} r={12} />
+              ) : rateError ? (
+                <div className="alert er" role="alert" style={{ alignItems: "center", justifyContent: "space-between" }}>
+                  Could not load the rate.
+                  <button type="button" className="btn btn-s btn-sm" onClick={loadRate}>
+                    Try again
+                  </button>
+                </div>
+              ) : (
+                <>
+                  <Amount big label="Gift bonus per diamond" before="₹" after="per diamond" value={giftInrText} onChange={setGiftInrText} />
+                  <span className="hint" style={giftInrText.trim() !== "" && !giftInrValid ? { color: "var(--er)" } : undefined}>
+                    {giftInrText.trim() !== "" && !giftInrValid
+                      ? "Write a number, 0 or more."
+                      : `= ₹${(100 * giftInr).toFixed(2)} for a 100-diamond Rose gift`}
+                  </span>
+                  <span className="row" style={{ gap: 8, marginTop: 4 }}>
+                    <button
+                      type="button"
+                      className="btn btn-p btn-sm"
+                      disabled={!giftInrChanged || !giftInrValid || savingRate}
+                      onClick={savePartnerGiftInr}
+                    >
+                      {savingRate ? "Saving…" : "Save rate"}
+                    </button>
+                    {giftInrChanged && (
+                      <button type="button" className="btn btn-s btn-sm" disabled={savingRate} onClick={() => setGiftInrText(String(savedGiftInr))}>
+                        Undo
+                      </button>
+                    )}
+                  </span>
+                </>
+              )}
             </div>
           </div>
         </section>

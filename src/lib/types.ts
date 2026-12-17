@@ -24,6 +24,12 @@ export interface Partner {
   verificationStatus: VerificationStatus;
   rejectionReason?: string;
   isOnline?: boolean;
+  isReal?: boolean;
+  wallet?: {
+    availablePaise: number;
+    pendingPaise: number;
+    earnedTodayPaise: number;
+  };
   createdAt: string;
 }
 
@@ -93,4 +99,60 @@ export interface CallLog {
   endedAt: string | null;
   durationSeconds: number | null;
   diamondsCharged: number;
+}
+
+export interface PayoutSettings {
+  autoPayoutEnabled: boolean;
+  razorpayXConfigured: boolean;
+  updatedAt: string | null;
+}
+
+export interface MaskedPayoutAccount {
+  method: "upi" | "bank";
+  maskedTo: string;
+  accountHolder: string | null;
+  ifsc: string | null;
+  hasPan: boolean;
+  status: "pending" | "approved" | "rejected";
+  rejectReason: string | null;
+}
+
+export interface RevealedPayoutAccount {
+  method: "upi" | "bank";
+  upiId: string | null;
+  accountHolder: string | null;
+  accountNumber: string | null;
+  ifsc: string | null;
+  pan: string | null;
+}
+
+export interface WithdrawalItem {
+  id: string;
+  partner: { id: string; name: string | null; partnerCode: string | null };
+  amountPaise: number;
+  payTo: { method: "upi" | "bank"; maskedTo: string };
+  status: "requested" | "processing" | "paid" | "rejected";
+  payoutMode: "manual" | "razorpayx";
+  razorpayPayoutId: string | null;
+  failureReason: string | null;
+  utr: string | null;
+  rejectReason: string | null;
+  requestedAt: string;
+  processedAt: string | null;
+}
+
+export interface PartnerWalletSummary {
+  availablePaise: number;
+  pendingPaise: number;
+  earnedTodayPaise: number;
+  canWithdraw: boolean;
+  whyNot: string | null;
+}
+
+export interface PartnerWalletTx {
+  id: string;
+  type: string;
+  amountPaise: number;
+  label: string;
+  createdAt: string;
 }

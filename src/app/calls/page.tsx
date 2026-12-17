@@ -156,7 +156,9 @@ export default function CallsPage() {
                       <td className="num" style={{ whiteSpace: "nowrap" }}>{dateTime(c.requestedAt)}</td>
                       <td><Person name={c.user?.name} fallback="Deleted user" /></td>
                       <td><Person name={c.partner?.name} fallback="Deleted girl" avatarUrl={c.partner?.avatarUrl} /></td>
-                      <td>{c.initiatedBy === "user" ? "User" : "Girl"}</td>
+                      <td style={{ overflowWrap: "anywhere" }}>
+                        {c.initiatedBy === "user" ? (c.user?.name ?? "Deleted user") : (c.partner?.name ?? "Deleted girl")}
+                      </td>
                       <td>
                         <span className={`pill ${pill.tone}`}>
                           <span className="dot" />
