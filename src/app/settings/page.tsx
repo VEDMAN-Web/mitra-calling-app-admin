@@ -2,10 +2,12 @@
 
 import { useCallback, useEffect, useLayoutEffect, useState } from "react";
 import AdminShell from "@/components/AdminShell";
+import AppLinks from "@/components/AppLinks";
 import DiamondPacks from "@/components/DiamondPacks";
 import SampleTag from "@/components/SampleTag";
 import Sk from "@/components/Sk";
 import Toast from "@/components/Toast";
+import UploadLimits from "@/components/UploadLimits";
 import { adminFetch } from "@/lib/api";
 import { settingsSample } from "@/lib/sample";
 
@@ -375,6 +377,10 @@ export default function SettingsPage() {
             ))}
           </div>
         </section>
+
+        <UploadLimits />
+
+        <AppLinks />
       </div>
 
       <Toast text={toast} onDone={hideToast} />

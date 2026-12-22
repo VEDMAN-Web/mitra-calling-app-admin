@@ -156,3 +156,14 @@ export interface PartnerWalletTx {
   label: string;
   createdAt: string;
 }
+
+export interface AppLinkSet {
+  termsUrl: string;
+  privacyUrl: string;
+  helpUrl: string;
+}
+
+export interface AppLinks {
+  user: AppLinkSet;
+  partner: AppLinkSet;
+}
