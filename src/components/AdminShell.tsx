@@ -16,7 +16,8 @@ const links: { href: string; label: string; short: string; icon: IconName }[] = 
   { href: "/calls", label: "Calls", short: "Calls", icon: "video" },
   { href: "/withdrawals", label: "Withdrawals", short: "Payouts", icon: "wallet" },
   { href: "/reports", label: "Reports", short: "Reports", icon: "flag" },
-  { href: "/settings", label: "Prices & timings", short: "Settings", icon: "sliders" },
+  { href: "/prices", label: "Prices & timings", short: "Prices", icon: "sliders" },
+  { href: "/settings", label: "Settings", short: "Settings", icon: "settings" },
 ];
 
 export default function AdminShell({

@@ -167,3 +167,19 @@ export interface AppLinks {
   user: AppLinkSet;
   partner: AppLinkSet;
 }
+
+/** The 18+ upload check. The limits are fractions from 0 to 1 (0.8 = 80%). */
+export interface ModerationSettings {
+  enabled: boolean;
+  threshold: number;
+  /** null (or missing) = use the image limit. */
+  videoThreshold?: number | null;
+  scanAdmin: boolean;
+}
+
+export interface ModerationResponse {
+  settings?: ModerationSettings;
+  defaults?: Partial<ModerationSettings>;
+  custom?: Partial<ModerationSettings>;
+  updatedAt?: string | null;
+}
