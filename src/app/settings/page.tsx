@@ -3,6 +3,7 @@
 import AdminShell from "@/components/AdminShell";
 import AppLinks from "@/components/AppLinks";
 import ModerationSettings from "@/components/ModerationSettings";
+import StorageUsage from "@/components/StorageUsage";
 import UploadLimits from "@/components/UploadLimits";
 import { settingsSample } from "@/lib/sample";
 
@@ -50,6 +51,8 @@ export default function SettingsPage() {
         <AppLinks />
 
         <ModerationSettings />
+
+        <StorageUsage />
       </div>
     </AdminShell>
   );

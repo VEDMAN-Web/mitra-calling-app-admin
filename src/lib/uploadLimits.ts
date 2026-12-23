@@ -1,12 +1,12 @@
 "use client";
 
 import { useMemo, useSyncExternalStore } from "react";
-import { MAX_PREVIEW_MB, MAX_REEL_MB, MAX_VIDEO_MB } from "@/lib/profile";
+import { MAX_AVATAR_MB, MAX_GALLERY_MB, MAX_PREVIEW_MB, MAX_REEL_MB, MAX_VIDEO_MB } from "@/lib/profile";
 
-/** The biggest video the admin lets through, in MB. Set on the Settings page, checked in the profile editor. */
-export type UploadLimits = { previewMb: number; videoMb: number; reelMb: number };
+/** The biggest file the admin lets through, in MB. Set on the Settings page, checked in the profile editor. */
+export type UploadLimits = { avatarMb: number; galleryMb: number; previewMb: number; videoMb: number; reelMb: number };
 
-export const DEFAULT_LIMITS: UploadLimits = { previewMb: MAX_PREVIEW_MB, videoMb: MAX_VIDEO_MB, reelMb: MAX_REEL_MB };
+export const DEFAULT_LIMITS: UploadLimits = { avatarMb: MAX_AVATAR_MB, galleryMb: MAX_GALLERY_MB, previewMb: MAX_PREVIEW_MB, videoMb: MAX_VIDEO_MB, reelMb: MAX_REEL_MB };
 export const LIMIT_MIN_MB = 1;
 export const LIMIT_MAX_MB = 500;
 
@@ -34,7 +34,7 @@ function parse(raw: string): UploadLimits {
     const v = saved[key];
     return typeof v === "number" && Number.isInteger(v) && v >= LIMIT_MIN_MB && v <= LIMIT_MAX_MB ? v : DEFAULT_LIMITS[key];
   };
-  return { previewMb: pick("previewMb"), videoMb: pick("videoMb"), reelMb: pick("reelMb") };
+  return { avatarMb: pick("avatarMb"), galleryMb: pick("galleryMb"), previewMb: pick("previewMb"), videoMb: pick("videoMb"), reelMb: pick("reelMb") };
 }
 
 function read(): string {

@@ -183,3 +183,11 @@ export interface ModerationResponse {
   custom?: Partial<ModerationSettings>;
   updatedAt?: string | null;
 }
+
+/** How much Cloudflare R2 media storage is used (GET /api/admin/storage). */
+export interface StorageUsage {
+  usedBytes: number;
+  fileCount: number;
+  folders: { name: string; files: number; bytes: number }[];
+  updatedAt: string;
+}

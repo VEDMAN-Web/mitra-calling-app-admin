@@ -6,12 +6,14 @@ import { DEFAULT_LIMITS, LIMIT_MAX_MB, LIMIT_MIN_MB, limitProblem, saveUploadLim
 import type { UploadLimits as Limits } from "@/lib/uploadLimits";
 
 const rows = [
+  { key: "avatarMb", title: "Profile photo", note: "Her main photo." },
+  { key: "galleryMb", title: "Gallery images", note: "Each photo in her gallery." },
   { key: "previewMb", title: "Preview video", note: "The short clip at the top of her profile." },
   { key: "videoMb", title: "Profile videos", note: "Each recorded video of her." },
   { key: "reelMb", title: "Reels", note: "Each short vertical clip." },
 ] as const;
 
-/** The biggest video file (in MB) the profile editor accepts. Kept in this browser only. */
+/** The biggest photo or video file (in MB) the profile editor accepts. Kept in this browser only. */
 export default function UploadLimits() {
   const limits = useUploadLimits();
   // What the admin has typed and not saved yet. A box that was not touched shows the saved number.
@@ -41,10 +43,10 @@ export default function UploadLimits() {
     <section className="card">
       <div className="card-h">
         <div>
-          <h2 className="h2">Video upload limits</h2>
+          <h2 className="h2">Upload limits</h2>
           <p className="desc">
-            The profile editor refuses a video bigger than these numbers, before it is sent. Allowed: {LIMIT_MIN_MB} to {LIMIT_MAX_MB} MB.
-            The first time, the limits are {DEFAULT_LIMITS.previewMb} / {DEFAULT_LIMITS.videoMb} / {DEFAULT_LIMITS.reelMb} MB.
+            The profile editor refuses a photo or video bigger than these numbers, before it is sent. Allowed: {LIMIT_MIN_MB} to {LIMIT_MAX_MB} MB.
+            The first time, the limits are {DEFAULT_LIMITS.avatarMb} / {DEFAULT_LIMITS.galleryMb} MB for photos and {DEFAULT_LIMITS.previewMb} / {DEFAULT_LIMITS.videoMb} / {DEFAULT_LIMITS.reelMb} MB for videos.
           </p>
         </div>
       </div>

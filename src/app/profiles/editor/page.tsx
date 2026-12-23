@@ -14,8 +14,6 @@ import {
   fileUrl,
   GALLERY_MAX,
   GALLERY_MIN,
-  MAX_AVATAR_MB,
-  MAX_GALLERY_MB,
 } from "@/lib/profile";
 import { SHOW_SAMPLE, sampleProfiles } from "@/lib/sample";
 import { useUploadLimits } from "@/lib/uploadLimits";
@@ -106,14 +104,12 @@ type Spec = {
   /** The key of the Partner that changes, so we know the answer holds the new list. */
   key: keyof Partner;
   video: boolean;
-  /** Fixed limit. The video sections have none here: the admin sets theirs on the Settings page. */
-  maxMb?: number;
   noun: string;
 };
 
 const SPECS: Record<Section, Spec> = {
-  avatar: { method: "PATCH", path: "", field: "avatar", key: "avatarUrl", video: false, maxMb: MAX_AVATAR_MB, noun: "profile photo" },
-  gallery: { method: "POST", path: "/assets", field: "asset", key: "assets", video: false, maxMb: MAX_GALLERY_MB, noun: "gallery image" },
+  avatar: { method: "PATCH", path: "", field: "avatar", key: "avatarUrl", video: false, noun: "profile photo" },
+  gallery: { method: "POST", path: "/assets", field: "asset", key: "assets", video: false, noun: "gallery image" },
   preview: { method: "POST", path: "/preview-video", field: "previewVideo", key: "previewUrl", video: true, noun: "preview video" },
   videos: { method: "POST", path: "/videos", field: "video", key: "videos", video: true, noun: "profile video" },
   reels: { method: "POST", path: "/reels", field: "reel", key: "reels", video: true, noun: "reel" },
@@ -319,9 +315,9 @@ function Editor({ start }: { start?: Partner }) {
     return true;
   }
 
-  /** The biggest file allowed for a section: a fixed number for photos, the Settings number for videos. */
+  /** The biggest file allowed for a section. The admin sets these numbers on the Settings page. */
   const maxMbOf = (section: Section) =>
-    section === "preview" ? limits.previewMb : section === "videos" ? limits.videoMb : section === "reels" ? limits.reelMb : SPECS[section].maxMb!;
+    ({ avatar: limits.avatarMb, gallery: limits.galleryMb, preview: limits.previewMb, videos: limits.videoMb, reels: limits.reelMb })[section];
 
   /** Sends the picked files one at a time. Each file is its own request and is saved as soon as it arrives. */
   async function upload(section: Section, picked: File[]) {
@@ -617,7 +613,7 @@ function Editor({ start }: { start?: Partner }) {
           <div className="up-gallery">
               <UpHead
                 title="Profile photo"
-                where={`Her main photo. It is the small photo in the list of girls on the Home tab. Up to ${MAX_AVATAR_MB} MB.`}
+                where={`Her main photo. It is the small photo in the list of girls on the Home tab. Up to ${limits.avatarMb} MB.`}
                 zone={[0, 1, 0]}
                 chip={girl.avatarUrl ? "Added" : "Needed"}
                 ok={Boolean(girl.avatarUrl)}
@@ -637,7 +633,7 @@ function Editor({ start }: { start?: Partner }) {
           <div className="up-gallery">
             <UpHead
               title="Gallery images"
-              where={`Shown in the gallery on her profile. She needs at least ${GALLERY_MIN} and can have up to ${GALLERY_MAX}, each up to ${MAX_GALLERY_MB} MB. You can pick several at once; they are sent one by one.`}
+              where={`Shown in the gallery on her profile. She needs at least ${GALLERY_MIN} and can have up to ${GALLERY_MAX}, each up to ${limits.galleryMb} MB. You can pick several at once; they are sent one by one.`}
               zone={[0, 0, 1]}
               chip={`${galleryCount} of ${GALLERY_MAX}`}
               ok={galleryCount >= GALLERY_MIN}
