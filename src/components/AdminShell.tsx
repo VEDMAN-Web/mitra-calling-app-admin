@@ -109,10 +109,7 @@ export default function AdminShell({
 
           <div className="sb-foot">
             <span className="av">A</span>
-            <span className="col">
-              <span style={{ fontWeight: 600, lineHeight: "22px" }}>Admin</span>
-              <span className="sm mut">Super admin</span>
-            </span>
+            <span style={{ fontWeight: 600, lineHeight: "22px" }}>Admin</span>
           </div>
         </nav>
       </aside>
@@ -124,10 +121,7 @@ export default function AdminShell({
           <nav className="drawer" aria-label="All menus" onClick={(e) => e.stopPropagation()}>
             <div className="drawer-h">
               <span className="av">A</span>
-              <span className="col">
-                <span style={{ fontWeight: 600, lineHeight: "22px" }}>Admin</span>
-                <span className="sm mut">Super admin</span>
-              </span>
+              <span style={{ fontWeight: 600, lineHeight: "22px" }}>Admin</span>
               <button type="button" className="icon-btn" onClick={() => setMenuOpen(false)} aria-label="Close menu">
                 <Icon name="close" />
               </button>

@@ -410,6 +410,20 @@ function ChatImage({ url }: { url: string }) {
   );
 }
 
+function formatCallLabel(m: ChatMessage): string {
+  if (m.text?.trim()) return m.text.trim();
+  const status = m.call?.status;
+  if (status === "answered") {
+    const secs = Math.max(0, Math.round(m.call?.durationSeconds ?? 0));
+    const min = Math.floor(secs / 60);
+    const rem = secs % 60;
+    return `Call ended - ${min}:${String(rem).padStart(2, "0")}`;
+  }
+  if (status === "missed") return "Missed call";
+  if (status === "declined") return "Call declined";
+  return "Video call";
+}
+
 /** `name` is null when the previous message came from the same person. */
 function Bubble({ m, day, name }: { m: ChatMessage; day: string | null; name: string | null }) {
   const role = m.senderRole === "user" ? "User" : "Girl";
@@ -420,7 +434,7 @@ function Bubble({ m, day, name }: { m: ChatMessage; day: string | null; name: st
         <span className="msg-call">
           <Icon name="video" size={16} />
           {name ? `${name} (${role}) · ` : ""}
-          {m.text?.trim() || "Video call"} · {clockTime(m.createdAt)}
+          {formatCallLabel(m)} · {clockTime(m.createdAt)}
         </span>
       ) : (
         <div className={`msg ${m.senderRole}`}>

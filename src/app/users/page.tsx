@@ -389,7 +389,7 @@ function GiftModal({
   onClose: () => void;
   onGiven: (updated: User, amount: number) => void;
 }) {
-  const [value, setValue] = useState("50");
+  const [value, setValue] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const amount = Number(value);
@@ -440,7 +440,7 @@ function GiftModal({
           <label className="field">
             <span className="lbl">How many diamonds?</span>
             <span className="ig big">
-              <input value={value} inputMode="numeric" onChange={(e) => setValue(e.target.value)} />
+              <input value={value} inputMode="numeric" placeholder="50" onChange={(e) => setValue(e.target.value)} />
               <span className="unit">diamonds</span>
             </span>
             <span className="hint">Maximum {MAX_GIFT} at a time.</span>

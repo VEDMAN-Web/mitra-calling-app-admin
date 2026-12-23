@@ -5,6 +5,7 @@ import AppLinks from "@/components/AppLinks";
 import ModerationSettings from "@/components/ModerationSettings";
 import StorageUsage from "@/components/StorageUsage";
 import UploadLimits from "@/components/UploadLimits";
+import CallEmojis from "@/components/CallEmojis";
 import { settingsSample } from "@/lib/sample";
 
 export default function SettingsPage() {
@@ -47,6 +48,8 @@ export default function SettingsPage() {
         </section>
 
         <UploadLimits />
+
+        <CallEmojis />
 
         <AppLinks />
 

@@ -69,6 +69,11 @@ export interface ChatMessage {
   type: "text" | "image" | "call";
   text?: string;
   imageUrl?: string;
+  call?: {
+    status: "answered" | "missed" | "declined";
+    callerRole?: "user" | "partner";
+    durationSeconds?: number;
+  };
   createdAt: string;
 }
 
