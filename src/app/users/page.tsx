@@ -209,7 +209,7 @@ export default function UsersPage() {
           <div className="ph-t">
             <h1>App users</h1>
             <p className="desc">
-              Everyone who uses the Mitra app, including guests. Click a row to see one person, help him with diamonds, or
+              Everyone who uses the Crush Call app, including guests. Click a row to see one person, help him with diamonds, or
               block him.
             </p>
           </div>

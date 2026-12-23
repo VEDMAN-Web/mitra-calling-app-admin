@@ -8,8 +8,8 @@ const inter = Inter({
 });
 
 export const metadata: Metadata = {
-  title: "Mitra Admin",
-  description: "Mitra Calling App admin panel",
+  title: "Crush Call Admin",
+  description: "Crush Call admin panel",
 };
 
 export const viewport: Viewport = {

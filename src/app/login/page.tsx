@@ -58,7 +58,7 @@ export default function LoginPage() {
               <Icon name="video" />
             </span>
             <span className="col">
-              <span style={{ fontSize: 18, fontWeight: 700, lineHeight: "24px" }}>Mitra</span>
+              <span style={{ fontSize: 18, fontWeight: 700, lineHeight: "24px" }}>Crush Call</span>
               <span className="sm mut">Admin panel</span>
             </span>
           </div>
@@ -77,7 +77,7 @@ export default function LoginPage() {
                 className="input"
                 type="email"
                 autoComplete="username"
-                placeholder="e.g. admin@mitra.com"
+                placeholder="e.g. admin@example.com"
                 value={emailInput}
                 onChange={(e) => setEmailInput(e.target.value)}
               />

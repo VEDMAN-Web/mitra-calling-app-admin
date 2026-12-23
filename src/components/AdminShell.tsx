@@ -77,7 +77,7 @@ export default function AdminShell({
               <Icon name="video" />
             </span>
             <span className="col">
-              <span className="sb-name">Mitra</span>
+              <span className="sb-name">Crush Call</span>
               <span className="sm mut">Admin panel</span>
             </span>
             <button type="button" className="icon-btn sb-out" onClick={handleLogout} aria-label="Log out" title="Log out">
