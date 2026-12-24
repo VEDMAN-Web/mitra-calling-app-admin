@@ -196,3 +196,12 @@ export interface StorageUsage {
   folders: { name: string; files: number; bytes: number }[];
   updatedAt: string;
 }
+
+/** GET /api/admin/dashboard. Money is in paise (100 paise = ₹1). */
+export interface DashboardData {
+  money: { todayPaise: number; todayPayments: number; yesterdayPaise: number; differenceFromYesterdayPaise: number };
+  users: { usingNow: number; newToday: number; total: number };
+  partners: { realOnline: number; realTotal: number };
+  calls: { realToday: number };
+  jobs: { pendingApprovals: number; openReports: number; incompleteProfiles: number };
+}

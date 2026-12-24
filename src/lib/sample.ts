@@ -4,12 +4,6 @@ import type { Partner } from "@/lib/types";
 
 export const SHOW_SAMPLE = true;
 
-export const dashboardSample = {
-  money: { value: "₹18,420", note: "214 payments · ₹2,000 more than yesterday" },
-  usingNow: { value: "1,284", note: "342 new people joined today" },
-  calls: { value: "236", note: "Real calls with girls" },
-};
-
 const spent = ["₹697", "₹99", "₹1,295", "₹49", "₹0", "₹99", "₹2,190", "₹0"];
 
 /** Always the same made-up amount for the same user. */
