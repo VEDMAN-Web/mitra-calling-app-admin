@@ -14,6 +14,7 @@ const links: { href: string; label: string; short: string; icon: IconName }[] = 
   { href: "/users", label: "App users", short: "Users", icon: "users" },
   { href: "/chats", label: "Chats", short: "Chats", icon: "chat" },
   { href: "/calls", label: "Calls", short: "Calls", icon: "video" },
+  { href: "/payments", label: "Payments", short: "Payments", icon: "card" },
   { href: "/withdrawals", label: "Withdrawals", short: "Payouts", icon: "wallet" },
   { href: "/reports", label: "Reports", short: "Reports", icon: "flag" },
   { href: "/prices", label: "Prices & timings", short: "Prices", icon: "sliders" },

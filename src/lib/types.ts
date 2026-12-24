@@ -205,3 +205,62 @@ export interface DashboardData {
   calls: { realToday: number };
   jobs: { pendingApprovals: number; openReports: number; incompleteProfiles: number };
 }
+
+/** One Razorpay payment. Money is in paise. */
+export interface RazorpayPayment {
+  id: string;
+  orderId?: string | null;
+  amountPaise: number;
+  status: "created" | "authorized" | "captured" | "refunded" | "failed";
+  method?: string | null;
+  methodDetail?: string | null;
+  feePaise?: number | null;
+  amountRefundedPaise?: number | null;
+  refundStatus?: string | null;
+  errorDescription?: string | null;
+  createdAt: string;
+  user?: { id: string; name?: string } | null;
+  diamonds?: number | null;
+}
+
+/** A count, or a count with its money. */
+export type RazorpayAmount = number | { count?: number; amountPaise?: number };
+
+/** GET /api/admin/razorpay/overview. Every section can fail alone (ok: false). */
+export interface RazorpayOverview {
+  configured: boolean;
+  mode?: "test" | "live";
+  payments?: {
+    ok: boolean;
+    error?: string;
+    today?: {
+      paid?: RazorpayAmount;
+      failed?: RazorpayAmount;
+      refunded?: RazorpayAmount;
+      feesPaise?: number;
+      truncated?: boolean;
+    };
+    recent?: RazorpayPayment[];
+    recentFailed?: RazorpayPayment[];
+  };
+  settlements?: { ok: boolean; error?: string; items?: Record<string, unknown>[] };
+  payouts?: {
+    ok: boolean;
+    error?: string;
+    counts?: Partial<Record<"requested" | "processing" | "paid" | "rejected", RazorpayAmount>>;
+    recent?: Record<string, unknown>[];
+  };
+  razorpayX?: { configured: boolean; ok?: boolean; balancePaise?: number; error?: string };
+}
+
+/** GET /api/admin/razorpay/payments */
+export interface RazorpayPaymentsPage {
+  configured: boolean;
+  mode?: "test" | "live";
+  page: number;
+  limit: number;
+  hasMore: boolean;
+  items: RazorpayPayment[];
+  /** Set when Razorpay itself failed. The call still answers 200 with no items. */
+  error?: string;
+}
