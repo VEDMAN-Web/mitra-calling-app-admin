@@ -160,7 +160,7 @@ const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
 function Editor({ start }: { start?: Partner }) {
   const router = useRouter();
-  const limits = useUploadLimits();
+  const { limits } = useUploadLimits();
   const [step, setStep] = useState(0);
   // Empty while a new girl is being added. Filled once her details are saved.
   const [girl, setGirl] = useState<Partner | undefined>(start);

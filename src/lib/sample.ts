@@ -70,7 +70,7 @@ export const settingsSample = {
   ],
   connections: [
     { name: "Payments", what: "Users pay for diamond packs", status: "Working", tone: "ok" },
-    { name: "Phone notifications (OneSignal)", what: "Tells girls about calls and messages when the app is closed", status: "Not set up", tone: "wa" },
+    { name: "Phone notifications (OneSignal)", what: "Tells girls about calls and messages when the app is closed", status: "Working", tone: "ok" },
     { name: "Google login for girls", what: "Girls sign up in the Partner app with Google", status: "Not set up", tone: "wa" },
   ],
 };

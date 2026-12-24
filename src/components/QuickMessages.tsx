@@ -174,7 +174,22 @@ export default function QuickMessages() {
           No messages added yet. Add one above.
         </p>
       ) : (
-        <div className="list">
+        // A long list scrolls inside its own box, so the rest of the Settings page stays in reach.
+        <div
+          className="list"
+          role="region"
+          aria-label="Messages list"
+          tabIndex={0}
+          // Thin bar, and space on the right so the buttons never touch it.
+          style={{
+            maxHeight: 420,
+            overflowY: "auto",
+            overscrollBehavior: "contain",
+            paddingRight: 14,
+            scrollbarWidth: "thin",
+            scrollbarColor: "var(--bd2) transparent",
+          }}
+        >
           {items?.map((item) => (
             <div key={item.id} className="li" style={{ opacity: item.isActive ? 1 : 0.65 }}>
               {editingId === item.id ? (

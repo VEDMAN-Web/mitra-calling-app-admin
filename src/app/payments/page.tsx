@@ -387,8 +387,22 @@ export default function PaymentsPage() {
                     <p className="desc">The reason is what the bank or UPI app told Razorpay.</p>
                   </div>
                 </div>
-                <div className="list">
-                  {failedRecent.slice(0, 5).map((p) => (
+                <div
+                  className="list"
+                  role="region"
+                  aria-label="Recent failed payments list"
+                  tabIndex={0}
+                  // A long list scrolls inside its own box. Space on the right keeps the text off the scrollbar.
+                  style={{
+                    maxHeight: 330,
+                    overflowY: "auto",
+                    overscrollBehavior: "contain",
+                    paddingRight: 14,
+                    scrollbarWidth: "thin",
+                    scrollbarColor: "var(--bd2) transparent",
+                  }}
+                >
+                  {failedRecent.map((p) => (
                     <div key={p.id} className="li">
                       <span className="grow col">
                         <span style={{ fontWeight: 600 }}>
@@ -468,7 +482,7 @@ export default function PaymentsPage() {
                 <div className="card-h">
                   <div>
                     <h2 className="h2">Settlements</h2>
-                    <p className="desc">Money Razorpay sent to your bank account.</p>
+                    <p className="desc">Crush Call&apos;s share of the money Razorpay sent to your bank account.</p>
                   </div>
                 </div>
                 {settlements?.ok === false ? (
