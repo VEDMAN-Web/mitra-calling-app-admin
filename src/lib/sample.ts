@@ -4,12 +4,6 @@ import type { Partner } from "@/lib/types";
 
 export const SHOW_SAMPLE = true;
 
-export const dashboardSample = {
-  money: { value: "₹18,420", note: "214 payments · ₹2,000 more than yesterday" },
-  usingNow: { value: "1,284", note: "342 new people joined today" },
-  calls: { value: "236", note: "Real calls with girls" },
-};
-
 const spent = ["₹697", "₹99", "₹1,295", "₹49", "₹0", "₹99", "₹2,190", "₹0"];
 
 /** Always the same made-up amount for the same user. */
@@ -64,19 +58,8 @@ export function sampleProfiles(): Partner[] {
 }
 
 export const settingsSample = {
-  dailyPay: "500",
-  giftBonus: "0.05",
-  gifts: [
-    { name: "Rose", diamonds: "10" },
-    { name: "Chocolate", diamonds: "30" },
-    { name: "Teddy", diamonds: "80" },
-    { name: "Ring", diamonds: "200" },
-    { name: "Car", diamonds: "500" },
-    { name: "Crown", diamonds: "1000" },
-  ],
   connections: [
     { name: "Payments", what: "Users pay for diamond packs", status: "Working", tone: "ok" },
-    { name: "Phone notifications (OneSignal)", what: "Tells girls about calls and messages when the app is closed", status: "Not set up", tone: "wa" },
-    { name: "Google login for girls", what: "Girls sign up in the Partner app with Google", status: "Not set up", tone: "wa" },
+    { name: "Phone notifications (OneSignal)", what: "Tells girls about calls and messages when the app is closed", status: "Working", tone: "ok" },
   ],
 };

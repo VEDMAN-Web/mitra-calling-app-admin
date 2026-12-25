@@ -9,9 +9,14 @@ import Icon from "@/components/icons";
 import Sk from "@/components/Sk";
 import Toast from "@/components/Toast";
 import { adminFetch } from "@/lib/api";
+import { dateTime } from "@/lib/format";
 import { ALL_PARTNERS, fetchAll, FILES_TOTAL, filesReady } from "@/lib/profile";
 import { SHOW_SAMPLE, sampleProfiles } from "@/lib/sample";
-import type { Partner } from "@/lib/types";
+import type { Partner, PartnerWalletSummary, PartnerWalletTx } from "@/lib/types";
+
+function formatInr(paise: number) {
+  return `₹${(paise / 100).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+}
 
 const tints = ["#4F46E5", "#0E7490", "#7C3AED", "#0F766E", "#B45309", "#1D4ED8", "#BE185D", "#334155"];
 const filters = [
@@ -33,6 +38,12 @@ export default function ProfilesPage() {
   const [page, setPage] = useState(1);
   const [deleting, setDeleting] = useState<Partner | null>(null);
   const [importing, setImporting] = useState(false);
+  const [walletPartner, setWalletPartner] = useState<Partner | null>(null);
+  const [walletData, setWalletData] = useState<{ wallet: PartnerWalletSummary; transactions: PartnerWalletTx[] } | null>(null);
+  const [walletLoading, setWalletLoading] = useState(false);
+  const [adjRupees, setAdjRupees] = useState("");
+  const [adjReason, setAdjReason] = useState("");
+  const [adjBusy, setAdjBusy] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
 
   const load = useCallback(async () => {
@@ -56,6 +67,7 @@ export default function ProfilesPage() {
     return () => {
       setDeleting(null);
       setImporting(false);
+      setWalletPartner(null);
       setToast(null);
     };
   }, []);
@@ -89,6 +101,56 @@ export default function ProfilesPage() {
     }
     setData((d) => d && { ...d, list: d.list.filter((p) => p._id !== girl._id) });
     setToast(`${girl.name} was deleted.`);
+  }
+
+  async function openWallet(partner: Partner) {
+    if (data?.sample) {
+      setToast("Sample profile: wallet is not available.");
+      return;
+    }
+    setWalletPartner(partner);
+    setWalletData(null);
+    setAdjRupees("");
+    setAdjReason("");
+    setWalletLoading(true);
+    const res = await adminFetch(`/api/admin/partners/${partner._id}/wallet?limit=20`).catch(() => null);
+    setWalletLoading(false);
+    if (!res?.ok) {
+      setToast("Could not load wallet details.");
+      return;
+    }
+    const body = (await res.json()) as { wallet: PartnerWalletSummary; transactions: PartnerWalletTx[] };
+    setWalletData(body);
+  }
+
+  async function submitAdjustment() {
+    if (!walletPartner) return;
+    const rupees = Number(adjRupees);
+    const amountPaise = Math.round(rupees * 100);
+    if (!Number.isFinite(rupees) || amountPaise === 0) {
+      setToast("Enter a non-zero rupee amount (e.g. 50 or -50).");
+      return;
+    }
+    if (!adjReason.trim()) {
+      setToast("Enter a reason for the balance adjustment.");
+      return;
+    }
+    setAdjBusy(true);
+    const res = await adminFetch(`/api/admin/partners/${walletPartner._id}/adjustment`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ amountPaise, reason: adjReason.trim() }),
+    }).catch(() => null);
+    setAdjBusy(false);
+
+    if (!res?.ok) {
+      const errBody = res ? ((await res.json().catch(() => null)) as { message?: string } | null) : null;
+      setToast(errBody?.message ?? "Could not save adjustment.");
+      return;
+    }
+    setToast("Balance adjustment saved.");
+    openWallet(walletPartner);
+    load();
   }
 
   const rows =
@@ -178,6 +240,7 @@ export default function ProfilesPage() {
                   <th>Profile</th>
                   <th>Files ready</th>
                   <th>Status</th>
+                  <th className="r">Balance</th>
                   <th className="act">
                     <span className="sr-only">Action</span>
                   </th>
@@ -202,6 +265,9 @@ export default function ProfilesPage() {
                       </td>
                       <td>
                         <Sk w={120} h={26} r={999} />
+                      </td>
+                      <td className="r">
+                        <Sk w={70} />
                       </td>
                       <td className="act">
                         <Sk w={80} h={40} r={12} />
@@ -264,7 +330,18 @@ export default function ProfilesPage() {
                           </span>
                         )}
                       </td>
+                      <td className="r num">
+                        <div className="col" style={{ alignItems: "flex-end" }}>
+                          <span style={{ fontWeight: 700 }}>{formatInr(p.wallet?.availablePaise ?? 0)}</span>
+                          {(p.wallet?.earnedTodayPaise ?? 0) > 0 && (
+                            <span className="sm mut">+{formatInr(p.wallet!.earnedTodayPaise)} today</span>
+                          )}
+                        </div>
+                      </td>
                       <td className="act">
+                        <button type="button" className="btn btn-s btn-sm" onClick={() => openWallet(p)}>
+                          Wallet
+                        </button>{" "}
                         <Link
                           href={`/profiles/editor?id=${p._id}`}
                           className={`btn btn-sm ${missing ? "btn-p" : "btn-s"}`}
@@ -318,6 +395,109 @@ export default function ProfilesPage() {
       </div>
       {importing && <ImportCsvDialog onClose={closeImport} onDone={importDone} />}
       {deleting && <DeleteGirlDialog name={deleting.name} onClose={closeDelete} onConfirm={remove} />}
+      {walletPartner && (
+        <div className="modal-bg" onClick={() => !adjBusy && setWalletPartner(null)}>
+          <div className="modal wide" role="dialog" aria-modal="true" aria-label="Partner wallet" onClick={(e) => e.stopPropagation()}>
+            <h2>{walletPartner.name} · Wallet</h2>
+            <p className="desc">
+              {walletPartner.partnerCode ? `${walletPartner.partnerCode} · ` : ""}Available balance, today&apos;s earnings, and ledger history.
+            </p>
+            <button
+              type="button"
+              className="icon-btn modal-x"
+              disabled={adjBusy}
+              onClick={() => setWalletPartner(null)}
+              aria-label="Close"
+            >
+              <Icon name="close" />
+            </button>
+
+            <div className="modal-b">
+              {walletLoading && !walletData && <Sk h={84} r={12} />}
+
+              {walletData && (
+                <>
+                  <div className="g3" style={{ gap: 12 }}>
+                    <div className="fact">
+                      <span className="k">Available to withdraw</span>
+                      <span className="v">{formatInr(walletData.wallet.availablePaise)}</span>
+                    </div>
+                    <div className="fact">
+                      <span className="k">Earned today</span>
+                      <span className="v">{formatInr(walletData.wallet.earnedTodayPaise)}</span>
+                    </div>
+                    <div className="fact">
+                      <span className="k">Pending payout</span>
+                      <span className="v">{formatInr(walletData.wallet.pendingPaise)}</span>
+                    </div>
+                  </div>
+
+                  <div className="card" style={{ padding: 16 }}>
+                    <div className="h3">Adjust balance</div>
+                    <p className="sm mut" style={{ margin: "4px 0 10px" }}>
+                      Enter positive or negative rupees (e.g. 50 or -50) with a reason.
+                    </p>
+                    <div className="row" style={{ gap: 8, flexWrap: "wrap" }}>
+                      <input
+                        className="input"
+                        style={{ width: 130, height: 44 }}
+                        type="number"
+                        step="0.01"
+                        placeholder="₹ amount"
+                        value={adjRupees}
+                        onChange={(e) => setAdjRupees(e.target.value)}
+                      />
+                      <input
+                        className="input"
+                        style={{ flex: 1, minWidth: 180, height: 44 }}
+                        placeholder="Reason (e.g. Bonus / correction)"
+                        value={adjReason}
+                        onChange={(e) => setAdjReason(e.target.value)}
+                      />
+                      <button type="button" className="btn btn-p btn-sm" disabled={adjBusy} onClick={submitAdjustment}>
+                        {adjBusy ? "Saving…" : "Apply"}
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="tscroll" style={{ maxHeight: 260, border: "1px solid var(--bd)", borderRadius: "var(--r)" }}>
+                    <table className="table">
+                      <thead>
+                        <tr>
+                          <th>When</th>
+                          <th>Details</th>
+                          <th className="r">Amount</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {walletData.transactions.length === 0 ? (
+                          <tr>
+                            <td colSpan={3} className="mut">No transactions yet.</td>
+                          </tr>
+                        ) : (
+                          walletData.transactions.map((tx) => (
+                            <tr key={tx.id}>
+                              <td className="sm num" style={{ whiteSpace: "nowrap" }}>{dateTime(tx.createdAt)}</td>
+                              <td className="sm">{tx.label}</td>
+                              <td
+                                className="r num"
+                                style={{ fontWeight: 600, color: tx.amountPaise >= 0 ? "var(--ok)" : "var(--er)" }}
+                              >
+                                {tx.amountPaise >= 0 ? "+" : "-"}
+                                {formatInr(Math.abs(tx.amountPaise))}
+                              </td>
+                            </tr>
+                          ))
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
+                </>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
       <Toast text={toast} onDone={hideToast} />
     </AdminShell>
   );

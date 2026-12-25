@@ -225,8 +225,8 @@ export default function PartnersPage() {
               key={partner._id}
               className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm transition-shadow hover:shadow-md dark:border-slate-800 dark:bg-slate-900"
             >
-              <div className="flex items-start justify-between gap-4">
-                <div className="flex items-start gap-3">
+              <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
+                <div className="flex min-w-0 items-start gap-3">
                   {partner.avatarUrl ? (
                     <img
                       src={fileUrl(partner.avatarUrl)}
@@ -238,9 +238,9 @@ export default function PartnersPage() {
                       {initials(partner.name)}
                     </div>
                   )}
-                  <div>
+                  <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
-                      <p className="font-medium text-slate-900 dark:text-white">
+                      <p className="font-medium text-slate-900 dark:text-white [overflow-wrap:anywhere]">
                         {partner.name}{" "}
                         {partner.age ? <span className="text-slate-400 dark:text-slate-500">· {partner.age}</span> : ""}
                       </p>
@@ -253,7 +253,7 @@ export default function PartnersPage() {
                         </span>
                       )}
                     </div>
-                    <p className="text-sm text-slate-500 dark:text-slate-400">{partner.phone || partner.email}</p>
+                    <p className="text-sm text-slate-500 dark:text-slate-400 [overflow-wrap:anywhere]">{partner.phone || partner.email}</p>
                     {partner.languages?.length > 0 && (
                       <div className="mt-1.5 flex flex-wrap gap-1.5">
                         {partner.languages.map((lang) => (
@@ -310,13 +310,13 @@ export default function PartnersPage() {
               )}
 
               {rejectingId === partner._id ? (
-                <div className="mt-4 flex gap-2">
+                <div className="mt-4 flex flex-wrap gap-2">
                   <input
                     type="text"
                     placeholder="Rejection reason"
                     value={rejectReason}
                     onChange={(e) => setRejectReason(e.target.value)}
-                    className={`flex-1 ${inputClass}`}
+                    className={`min-w-[180px] flex-1 ${inputClass}`}
                     autoFocus
                   />
                   <button

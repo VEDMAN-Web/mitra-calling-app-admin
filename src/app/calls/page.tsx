@@ -123,7 +123,7 @@ export default function CallsPage() {
 
         <section className="card flush" aria-busy={loading}>
           <div className="tscroll">
-            <table className="table">
+            <table className="table stack">
               <thead>
                 <tr>
                   <th>When</th>
@@ -153,18 +153,20 @@ export default function CallsPage() {
                   const pill = statusPill[c.status];
                   return (
                     <tr key={c.id} style={loading ? { opacity: 0.6 } : undefined}>
-                      <td className="num" style={{ whiteSpace: "nowrap" }}>{dateTime(c.requestedAt)}</td>
-                      <td><Person name={c.user?.name} fallback="Deleted user" /></td>
-                      <td><Person name={c.partner?.name} fallback="Deleted girl" avatarUrl={c.partner?.avatarUrl} /></td>
-                      <td>{c.initiatedBy === "user" ? "User" : "Girl"}</td>
-                      <td>
+                      <td data-label="When" className="full num" style={{ whiteSpace: "nowrap" }}>{dateTime(c.requestedAt)}</td>
+                      <td data-label="User"><Person name={c.user?.name} fallback="Deleted user" /></td>
+                      <td data-label="Girl"><Person name={c.partner?.name} fallback="Deleted girl" avatarUrl={c.partner?.avatarUrl} /></td>
+                      <td data-label="Started by" style={{ overflowWrap: "anywhere" }}>
+                        {c.initiatedBy === "user" ? (c.user?.name ?? "Deleted user") : (c.partner?.name ?? "Deleted girl")}
+                      </td>
+                      <td data-label="Status">
                         <span className={`pill ${pill.tone}`}>
                           <span className="dot" />
                           {pill.label}
                         </span>
                       </td>
-                      <td className="r num">{duration(c.durationSeconds)}</td>
-                      <td className="r num">{c.diamondsCharged || "—"}</td>
+                      <td data-label="Length" className="r num">{duration(c.durationSeconds)}</td>
+                      <td data-label="Diamonds" className="r num">{c.diamondsCharged || "—"}</td>
                     </tr>
                   );
                 })}

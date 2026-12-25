@@ -55,3 +55,14 @@ export function duration(seconds: number | null | undefined) {
   const s = Math.floor(seconds % 60);
   return h ? `${h}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}` : `${m}:${String(s).padStart(2, "0")}`;
 }
+
+/** 426500000 -> "426.5 MB", 1500000000 -> "1.50 GB". */
+export function fileSize(bytes: number) {
+  if (bytes >= 1e9) return `${(bytes / 1e9).toFixed(2)} GB`;
+  return `${(bytes / 1e6).toFixed(1)} MB`;
+}
+
+/** Paise to rupees for the screen: 1842000 -> "₹18,420". */
+export function rupeesFromPaise(paise: number) {
+  return `₹${(paise / 100).toLocaleString("en-IN", { maximumFractionDigits: 2 })}`;
+}

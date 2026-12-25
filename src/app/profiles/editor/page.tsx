@@ -14,13 +14,9 @@ import {
   fileUrl,
   GALLERY_MAX,
   GALLERY_MIN,
-  MAX_AVATAR_MB,
-  MAX_GALLERY_MB,
-  MAX_PREVIEW_MB,
-  MAX_REEL_MB,
-  MAX_VIDEO_MB,
 } from "@/lib/profile";
 import { SHOW_SAMPLE, sampleProfiles } from "@/lib/sample";
+import { useUploadLimits } from "@/lib/uploadLimits";
 import type { Partner } from "@/lib/types";
 
 const steps = [
@@ -108,16 +104,15 @@ type Spec = {
   /** The key of the Partner that changes, so we know the answer holds the new list. */
   key: keyof Partner;
   video: boolean;
-  maxMb: number;
   noun: string;
 };
 
 const SPECS: Record<Section, Spec> = {
-  avatar: { method: "PATCH", path: "", field: "avatar", key: "avatarUrl", video: false, maxMb: MAX_AVATAR_MB, noun: "profile photo" },
-  gallery: { method: "POST", path: "/assets", field: "asset", key: "assets", video: false, maxMb: MAX_GALLERY_MB, noun: "gallery image" },
-  preview: { method: "POST", path: "/preview-video", field: "previewVideo", key: "previewUrl", video: true, maxMb: MAX_PREVIEW_MB, noun: "preview video" },
-  videos: { method: "POST", path: "/videos", field: "video", key: "videos", video: true, maxMb: MAX_VIDEO_MB, noun: "profile video" },
-  reels: { method: "POST", path: "/reels", field: "reel", key: "reels", video: true, maxMb: MAX_REEL_MB, noun: "reel" },
+  avatar: { method: "PATCH", path: "", field: "avatar", key: "avatarUrl", video: false, noun: "profile photo" },
+  gallery: { method: "POST", path: "/assets", field: "asset", key: "assets", video: false, noun: "gallery image" },
+  preview: { method: "POST", path: "/preview-video", field: "previewVideo", key: "previewUrl", video: true, noun: "preview video" },
+  videos: { method: "POST", path: "/videos", field: "video", key: "videos", video: true, noun: "profile video" },
+  reels: { method: "POST", path: "/reels", field: "reel", key: "reels", video: true, noun: "reel" },
 };
 
 type Result = { ok: true; partner?: Partial<Partner> } | { ok: false; message: string };
@@ -136,9 +131,9 @@ async function callApi(url: string, init: RequestInit): Promise<Result> {
 }
 
 /** Returns why a picked file cannot be used, or null if it is fine. */
-function checkFile(file: File, spec: Spec) {
+function checkFile(file: File, spec: Spec, maxMb: number) {
   if (!file.type.startsWith(spec.video ? "video/" : "image/")) return `is not ${spec.video ? "a video" : "an image"}.`;
-  if (file.size > spec.maxMb * 1024 * 1024) return `is too big. The limit is ${spec.maxMb} MB.`;
+  if (file.size > maxMb * 1024 * 1024) return `is too big. The limit is ${maxMb} MB.`;
   return null;
 }
 
@@ -165,6 +160,7 @@ const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
 function Editor({ start }: { start?: Partner }) {
   const router = useRouter();
+  const { limits } = useUploadLimits();
   const [step, setStep] = useState(0);
   // Empty while a new girl is being added. Filled once her details are saved.
   const [girl, setGirl] = useState<Partner | undefined>(start);
@@ -319,6 +315,10 @@ function Editor({ start }: { start?: Partner }) {
     return true;
   }
 
+  /** The biggest file allowed for a section. The admin sets these numbers on the Settings page. */
+  const maxMbOf = (section: Section) =>
+    ({ avatar: limits.avatarMb, gallery: limits.galleryMb, preview: limits.previewMb, videos: limits.videoMb, reels: limits.reelMb })[section];
+
   /** Sends the picked files one at a time. Each file is its own request and is saved as soon as it arrives. */
   async function upload(section: Section, picked: File[]) {
     if (!girl || picked.length === 0) return;
@@ -343,7 +343,7 @@ function Editor({ start }: { start?: Partner }) {
     }
     const queue: File[] = [];
     for (const file of files) {
-      const problem = checkFile(file, spec);
+      const problem = checkFile(file, spec, maxMbOf(section));
       if (problem) notes.push(`“${file.name}” ${problem}`);
       else queue.push(file);
     }
@@ -480,8 +480,8 @@ function Editor({ start }: { start?: Partner }) {
       )}
 
       {!approved && (
-        <div className="alert wa" style={{ alignItems: "center", justifyContent: "space-between" }}>
-          <span>
+        <div className="alert wa" style={{ alignItems: "center", justifyContent: "space-between", flexWrap: "wrap" }}>
+          <span style={{ flex: "1 1 260px", minWidth: 0 }}>
             {girl?.verificationStatus === "rejected"
               ? "She was rejected, so users cannot see her in the app. "
               : "Users cannot see her in the app yet. A new girl is hidden until she is approved. "}
@@ -613,7 +613,7 @@ function Editor({ start }: { start?: Partner }) {
           <div className="up-gallery">
               <UpHead
                 title="Profile photo"
-                where={`Her main photo. It is the small photo in the list of girls on the Home tab. Up to ${MAX_AVATAR_MB} MB.`}
+                where={`Her main photo. It is the small photo in the list of girls on the Home tab. Up to ${limits.avatarMb} MB.`}
                 zone={[0, 1, 0]}
                 chip={girl.avatarUrl ? "Added" : "Needed"}
                 ok={Boolean(girl.avatarUrl)}
@@ -633,7 +633,7 @@ function Editor({ start }: { start?: Partner }) {
           <div className="up-gallery">
             <UpHead
               title="Gallery images"
-              where={`Shown in the gallery on her profile. She needs at least ${GALLERY_MIN} and can have up to ${GALLERY_MAX}, each up to ${MAX_GALLERY_MB} MB. You can pick several at once; they are sent one by one.`}
+              where={`Shown in the gallery on her profile. She needs at least ${GALLERY_MIN} and can have up to ${GALLERY_MAX}, each up to ${limits.galleryMb} MB. You can pick several at once; they are sent one by one.`}
               zone={[0, 0, 1]}
               chip={`${galleryCount} of ${GALLERY_MAX}`}
               ok={galleryCount >= GALLERY_MIN}
@@ -684,7 +684,7 @@ function Editor({ start }: { start?: Partner }) {
           <div className="up-gallery">
               <UpHead
                 title="Preview video"
-                where={`A short preview clip at the top when a user opens her profile. A new one replaces the old one. Up to ${MAX_PREVIEW_MB} MB.`}
+                where={`A short preview clip at the top when a user opens her profile. A new one replaces the old one. Up to ${limits.previewMb} MB.`}
                 zone={[1, 0, 0]}
                 chip={girl.previewUrl ? "Added" : "Needed"}
                 ok={Boolean(girl.previewUrl)}
@@ -710,7 +710,7 @@ function Editor({ start }: { start?: Partner }) {
           <div className="up-gallery">
             <UpHead
               title="Profile videos"
-              where={`Recorded videos of her, not live calls. She can have any number, each up to ${MAX_VIDEO_MB} MB. They cannot be removed from here yet.`}
+              where={`Recorded videos of her, not live calls. She can have any number, each up to ${limits.videoMb} MB. They cannot be removed from here yet.`}
               zone={[0, 1, 0]}
               chip={plural(videos.length, "video")}
               ok={videos.length > 0}
@@ -734,7 +734,7 @@ function Editor({ start }: { start?: Partner }) {
           <div className="up-gallery">
             <UpHead
               title="Reels"
-              where={`Short vertical clips. She can have any number, each up to ${MAX_REEL_MB} MB. You can pick several at once; they are sent one by one.`}
+              where={`Short vertical clips. She can have any number, each up to ${limits.reelMb} MB. You can pick several at once; they are sent one by one.`}
               zone={[0, 1, 0]}
               chip={plural(reels.length, "reel")}
               ok={reels.length > 0}

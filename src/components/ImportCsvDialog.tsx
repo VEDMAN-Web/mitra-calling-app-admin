@@ -16,7 +16,16 @@ type Result = {
   errors?: { row: number; error: string }[];
 };
 
-type Picked = { file: File; rows: number; blanks: number; unknown: string[]; problem: string | null };
+type Picked = {
+  file: File;
+  rows: number;
+  blanks: number;
+  unknown: string[];
+  problem: string | null;
+  header: string[];
+  data: string[][];
+  nameAt: number;
+};
 
 /** Reads CSV text into rows of cells. Handles quotes, commas and line breaks inside quotes, and a leading BOM. */
 function parseCsv(text: string): string[][] {
@@ -51,7 +60,7 @@ function parseCsv(text: string): string[][] {
 }
 
 async function inspect(file: File): Promise<Picked> {
-  const base = { file, rows: 0, blanks: 0, unknown: [] as string[] };
+  const base = { file, rows: 0, blanks: 0, unknown: [] as string[], header: [] as string[], data: [] as string[][], nameAt: -1 };
   if (!/\.csv$/i.test(file.name)) return { ...base, problem: "This is not a .csv file." };
   if (file.size === 0) return { ...base, problem: "This file is empty." };
   if (file.size > MAX_MB * 1024 * 1024) return { ...base, problem: `This file is too big. The limit is ${MAX_MB} MB.` };
@@ -67,7 +76,107 @@ async function inspect(file: File): Promise<Picked> {
     blanks: data.filter((r) => !r[nameAt]?.trim()).length,
     unknown: header.filter((h, i) => h.trim() && !KNOWN.includes(names[i])),
     problem: null,
+    header: header.map((h) => h.trim()),
+    data,
+    nameAt,
   };
+}
+
+/** Columns where one cell can hold several values, written with a | between them. */
+const LIST_COLUMNS = ["languages", "videos", "reels"];
+
+const oneLine = {
+  display: "block",
+  maxWidth: 220,
+  overflow: "hidden",
+  textOverflow: "ellipsis",
+  whiteSpace: "nowrap",
+} as const;
+
+/** One cell of the preview. A cell with several values shows one value per line, and every link opens in a new tab. */
+function CsvCell({ value, several }: { value: string; several: boolean }) {
+  if (!value) return <span className="mut">—</span>;
+  const items = several
+    ? value
+        .split("|")
+        .map((v) => v.trim())
+        .filter(Boolean)
+    : [value];
+  const many = items.length > 1;
+  return (
+    <div className="col" style={{ gap: 4 }}>
+      {many && <span className="sm mut">{items.length} items</span>}
+      {items.map((item, i) =>
+        /^https?:\/\//i.test(item) ? (
+          <a key={i} href={item} target="_blank" rel="noopener noreferrer" title={item} style={{ ...oneLine, fontWeight: 600 }}>
+            {many && `${i + 1}. `}
+            {item}
+          </a>
+        ) : (
+          <span key={i} title={item} style={oneLine}>
+            {many && `${i + 1}. `}
+            {item}
+          </span>
+        ),
+      )}
+    </div>
+  );
+}
+
+/** The file as a table, so the admin can check it before importing. Row numbers match the ones in the error list. */
+function CsvPreview({ picked, onClose }: { picked: Picked; onClose: () => void }) {
+  return (
+    <Dialog title="Check your file" onClose={onClose} wide>
+      <p className="desc">
+        {picked.file.name} · {picked.rows} row{picked.rows === 1 ? "" : "s"}. Row 1 is the column names, so the first girl is row 2.
+      </p>
+      <div className="modal-b">
+        <div className="tscroll" style={{ maxHeight: "50vh", overflow: "auto", border: "1px solid var(--line)", borderRadius: 12 }}>
+          <table className="table">
+            <thead>
+              <tr>
+                <th>Row</th>
+                {picked.header.map((h, i) => {
+                  const used = KNOWN.includes(h.toLowerCase());
+                  return (
+                    <th key={i} title={used ? undefined : "This column is not used"} style={used ? undefined : { opacity: 0.55 }}>
+                      {h || "(no name)"}
+                      {!used && h ? " · not used" : ""}
+                    </th>
+                  );
+                })}
+              </tr>
+            </thead>
+            <tbody>
+              {picked.data.map((row, r) => {
+                const noName = !row[picked.nameAt]?.trim();
+                return (
+                  <tr key={r} style={noName ? { background: "var(--er-bg, rgba(220,38,38,.06))" } : undefined}>
+                    <td className="num mut">
+                      {r + 2}
+                      {noName && <span className="sm" style={{ display: "block", color: "var(--er)" }}>no name, skipped</span>}
+                    </td>
+                    {picked.header.map((_, c) => {
+                      return (
+                        <td key={c}>
+                          <CsvCell value={row[c]?.trim() ?? ""} several={LIST_COLUMNS.includes(picked.header[c].toLowerCase())} />
+                        </td>
+                      );
+                    })}
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <div className="modal-f">
+        <button type="button" className="btn btn-p" onClick={onClose}>
+          Close
+        </button>
+      </div>
+    </Dialog>
+  );
 }
 
 /** Add many girls from one CSV file. The backend copies every picture and video link into our own storage. */
@@ -77,6 +186,7 @@ export default function ImportCsvDialog({ onClose, onDone }: { onClose: () => vo
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<Result | null>(null);
   const [over, setOver] = useState(false);
+  const [preview, setPreview] = useState(false);
 
   async function choose(file?: File) {
     if (!file) return;
@@ -102,7 +212,8 @@ export default function ImportCsvDialog({ onClose, onDone }: { onClose: () => vo
   const close = () => (result ? onDone(result.created) : onClose());
 
   return (
-    <Dialog title="Import girls from a CSV file" onClose={() => !sending && close()}>
+    <>
+    <Dialog title="Import girls from a CSV file" onClose={() => !sending && !preview && close()}>
       {result ? (
         <>
           <div className="modal-b">
@@ -182,8 +293,21 @@ export default function ImportCsvDialog({ onClose, onDone }: { onClose: () => vo
             )}
             {picked && !picked.problem && (
               <div className="col" style={{ gap: 6 }}>
-                <span className="sm">
-                  <b>{picked.rows}</b> girl{picked.rows === 1 ? "" : "s"} found in this file.
+                <span className="row" style={{ gap: 8 }}>
+                  <span className="sm">
+                    <b>{picked.rows}</b> girl{picked.rows === 1 ? "" : "s"} found in this file.
+                  </span>
+                  <button
+                    type="button"
+                    className="icon-btn"
+                    style={{ width: 32, height: 32 }}
+                    onClick={() => setPreview(true)}
+                    disabled={sending}
+                    title="View the file as a table"
+                    aria-label="View the file as a table"
+                  >
+                    <Icon name="eye" size={18} />
+                  </button>
                 </span>
                 {picked.blanks > 0 && (
                   <span className="sm" style={{ color: "var(--wa-tx)" }}>
@@ -210,6 +334,10 @@ export default function ImportCsvDialog({ onClose, onDone }: { onClose: () => vo
                   <b>One link only</b>: avatarUrl (profile photo), selfieUrl, previewUrl (preview video)
                 </span>
                 <span>A girl whose phone or email is already used is skipped.</span>
+                <span>
+                  In the sample file the links (<code>pub-xxxxxxxx.r2.dev</code>) are only examples. Replace them with real public
+                  links to your files, such as links from your R2 bucket.
+                </span>
               </div>
             </details>
             <a href={SAMPLE_URL} download className="sm" style={{ fontWeight: 600 }}>
@@ -238,5 +366,8 @@ export default function ImportCsvDialog({ onClose, onDone }: { onClose: () => vo
         </>
       )}
     </Dialog>
+    {/* Next to the main popup, not inside it: a popup inside a popup would be cut off by its blurred background. */}
+    {preview && picked && !picked.problem && <CsvPreview picked={picked} onClose={() => setPreview(false)} />}
+    </>
   );
 }
