@@ -277,7 +277,7 @@ export default function ApprovalsPage() {
         {partners && total > 0 && !current && (
           <section className="card flush">
             <div className="tscroll">
-              <table className="table stack">
+              <table className="table stack s-sm">
                 <thead>
                   <tr>
                     <th>Girl</th>

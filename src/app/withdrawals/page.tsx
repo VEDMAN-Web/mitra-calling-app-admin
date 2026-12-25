@@ -320,7 +320,7 @@ export default function WithdrawalsPage() {
 
         <section className="card flush" aria-busy={loading}>
           <div className="tscroll">
-            <table className="table stack">
+            <table className="table stack s-lg">
               <thead>
                 <tr>
                   <th>Requested</th>

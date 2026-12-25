@@ -480,8 +480,8 @@ function Editor({ start }: { start?: Partner }) {
       )}
 
       {!approved && (
-        <div className="alert wa" style={{ alignItems: "center", justifyContent: "space-between" }}>
-          <span>
+        <div className="alert wa" style={{ alignItems: "center", justifyContent: "space-between", flexWrap: "wrap" }}>
+          <span style={{ flex: "1 1 260px", minWidth: 0 }}>
             {girl?.verificationStatus === "rejected"
               ? "She was rejected, so users cannot see her in the app. "
               : "Users cannot see her in the app yet. A new girl is hidden until she is approved. "}

@@ -98,11 +98,11 @@ a{color:var(--p-h)}a:hover{color:var(--p-700)}
 .input:focus,.select:focus,.textarea:focus{outline:none;border-color:var(--p);box-shadow:0 0 0 3px var(--p-100)}
 .ig{display:flex;align-items:center;gap:8px;height:48px;padding:0 14px;border:1px solid var(--in);border-radius:var(--r);background:var(--sf)}
 .ig:focus-within{border-color:var(--p);box-shadow:0 0 0 3px var(--p-100)}
-.ig input{flex:1;min-width:0;border:0;outline:none;background:transparent;font-size:16px}
+.ig input{flex:1;min-width:0;align-self:stretch;border:0;outline:none;background:transparent;font-size:16px}
 .ig .unit{font-size:15px;font-weight:600;color:var(--tx2);white-space:nowrap}
 .ig.big input{font-size:18px;font-weight:600;font-variant-numeric:tabular-nums}
 .search{min-width:280px}
-.tscroll{overflow-x:auto}
+.tscroll{overflow-x:auto;position:relative}
 .table{width:100%;border-collapse:collapse;font-size:16px;line-height:24px}
 .table th{padding:12px 16px;text-align:left;font-size:14px;line-height:20px;font-weight:600;color:var(--tx2);border-bottom:1px solid var(--bd);white-space:nowrap}
 .table td{padding:14px 16px;border-bottom:1px solid var(--line);vertical-align:middle}
@@ -523,9 +523,11 @@ a,button,select{touch-action:manipulation}
 /* Plain tables (Calls, Approvals, Payments, Withdrawals): on a tablet they scroll sideways instead of squeezing
    the words into thin columns. On a phone each row becomes a small card, with the column name above each value. */
 @layer components {
-.table.stack{min-width:720px}
+.table.stack{min-width:960px}
+.table.stack.s-sm{min-width:640px}
+.table.stack.s-lg{min-width:1100px}
 @media (max-width:600px){
- .table.stack{min-width:0}
+ .table.stack,.table.stack.s-sm,.table.stack.s-lg{min-width:0}
  .table.stack thead{display:none}
  .table.stack,.table.stack tbody{display:block;width:100%}
  .table.stack tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 14px;padding:14px;border-bottom:1px solid var(--line)}
