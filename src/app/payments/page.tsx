@@ -143,7 +143,7 @@ function PaymentsTable() {
 
       <div className="card flush" aria-busy={loading}>
         <div className="tscroll">
-          <table className="table">
+          <table className="table stack">
             <thead>
               <tr>
                 <th>Time</th>
@@ -172,16 +172,16 @@ function PaymentsTable() {
                 const refunded = p.amountRefundedPaise ?? 0;
                 return (
                   <tr key={p.id} style={loading ? { opacity: 0.6 } : undefined}>
-                    <td className="num" style={{ whiteSpace: "nowrap" }}>{dateTime(p.createdAt)}</td>
-                    <td>
+                    <td data-label="Time" className="full num" style={{ whiteSpace: "nowrap" }}>{dateTime(p.createdAt)}</td>
+                    <td data-label="User">
                       <div className="col">
                         <span style={{ fontWeight: 600 }}>{p.user?.name ?? "—"}</span>
                         {p.diamonds != null && <span className="sm mut">{plural(p.diamonds, "diamond")}</span>}
                       </div>
                     </td>
-                    <td className="r num" style={{ fontWeight: 700 }}>{rupeesFromPaise(p.amountPaise)}</td>
-                    <td>{methodText(p)}</td>
-                    <td>
+                    <td data-label="Amount" className="r num" style={{ fontWeight: 700 }}>{rupeesFromPaise(p.amountPaise)}</td>
+                    <td data-label="Method">{methodText(p)}</td>
+                    <td data-label="Status">
                       <div className="col" style={{ gap: 4, alignItems: "flex-start" }}>
                         <span className={`pill ${pill.tone}`}>
                           <span className="dot" />
@@ -199,7 +199,7 @@ function PaymentsTable() {
                         )}
                       </div>
                     </td>
-                    <td className="r num">{p.feePaise != null ? rupeesFromPaise(p.feePaise) : "—"}</td>
+                    <td data-label="Fee" className="r num">{p.feePaise != null ? rupeesFromPaise(p.feePaise) : "—"}</td>
                   </tr>
                 );
               })}

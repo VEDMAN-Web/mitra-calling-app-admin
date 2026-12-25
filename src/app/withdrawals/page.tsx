@@ -320,7 +320,7 @@ export default function WithdrawalsPage() {
 
         <section className="card flush" aria-busy={loading}>
           <div className="tscroll">
-            <table className="table">
+            <table className="table stack">
               <thead>
                 <tr>
                   <th>Requested</th>
@@ -353,30 +353,30 @@ export default function WithdrawalsPage() {
                     : w.rejectReason || w.failureReason || (w.processedAt ? dateTime(w.processedAt) : "—");
                   return (
                     <tr key={w.id} style={loading ? { opacity: 0.6 } : undefined}>
-                      <td className="num" style={{ whiteSpace: "nowrap" }}>{dateTime(w.requestedAt)}</td>
-                      <td>
+                      <td data-label="Requested" className="num" style={{ whiteSpace: "nowrap" }}>{dateTime(w.requestedAt)}</td>
+                      <td data-label="Partner">
                         <div className="col">
                           <span style={{ fontWeight: 600 }}>{w.partner.name ?? "Unknown"}</span>
                           {w.partner.partnerCode && <span className="sm mut">{w.partner.partnerCode}</span>}
                         </div>
                       </td>
-                      <td className="r num" style={{ fontWeight: 700 }}>{formatInr(w.amountPaise)}</td>
-                      <td>
+                      <td data-label="Amount" className="r num" style={{ fontWeight: 700 }}>{formatInr(w.amountPaise)}</td>
+                      <td data-label="Pay to">
                         <div className="col">
                           <span>{w.payTo.maskedTo}</span>
                           <span className="sm mut">{w.payoutMode === "razorpayx" ? "RazorpayX" : "Manual"}</span>
                         </div>
                       </td>
-                      <td>
+                      <td data-label="Status">
                         <span className={`pill ${pill.tone}`}>
                           <span className="dot" />
                           {pill.label}
                         </span>
                       </td>
-                      <td className="sm" style={{ overflowWrap: "anywhere", maxWidth: 240 }}>
+                      <td data-label="UTR / Note" className="full sm" style={{ overflowWrap: "anywhere", maxWidth: 240 }}>
                         {note}
                       </td>
-                      <td className="act">
+                      <td data-label="Action" className="act">
                         <button type="button" className="btn btn-s btn-sm" onClick={() => openWithdrawal(w)}>
                           {w.status === "requested" ? "Pay / Review" : "Details"}
                         </button>

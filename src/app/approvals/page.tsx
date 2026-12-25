@@ -277,7 +277,7 @@ export default function ApprovalsPage() {
         {partners && total > 0 && !current && (
           <section className="card flush">
             <div className="tscroll">
-              <table className="table">
+              <table className="table stack">
                 <thead>
                   <tr>
                     <th>Girl</th>
@@ -293,7 +293,7 @@ export default function ApprovalsPage() {
                     const photosOk = Boolean(p.idDocument?.imageUrl && p.selfieImageUrl);
                     return (
                       <tr key={p._id}>
-                        <td>
+                        <td data-label="Girl" className="full">
                           <span className="who">
                             <span className="av">{initials(p.name)}</span>
                             <span className="col">
@@ -306,14 +306,14 @@ export default function ApprovalsPage() {
                             </span>
                           </span>
                         </td>
-                        <td>{ago(p.createdAt)}</td>
-                        <td>
+                        <td data-label="Signed up">{ago(p.createdAt)}</td>
+                        <td data-label="ID and selfie">
                           <span className={`pill ${photosOk ? "ok" : "wa"}`}>
                             <span className="dot" />
                             {photosOk ? "Both uploaded" : "A photo is missing"}
                           </span>
                         </td>
-                        <td className="act">
+                        <td data-label="Action" className="act">
                           <button type="button" className="btn btn-p btn-sm" onClick={() => go(i)}>
                             Review
                           </button>

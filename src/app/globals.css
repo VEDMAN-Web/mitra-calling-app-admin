@@ -519,3 +519,25 @@ a,button,select{touch-action:manipulation}
  .table.packs th:nth-child(5),.table.packs td.c-sw{padding-left:56px}
 }
 }
+
+/* Plain tables (Calls, Approvals, Payments, Withdrawals): on a tablet they scroll sideways instead of squeezing
+   the words into thin columns. On a phone each row becomes a small card, with the column name above each value. */
+@layer components {
+.table.stack{min-width:720px}
+@media (max-width:600px){
+ .table.stack{min-width:0}
+ .table.stack thead{display:none}
+ .table.stack,.table.stack tbody{display:block;width:100%}
+ .table.stack tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 14px;padding:14px;border-bottom:1px solid var(--line)}
+ .table.stack tr:last-child{border-bottom:0}
+ .table.stack td{display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0;padding:0;border:0;font-size:14px;line-height:20px;text-align:left;overflow-wrap:anywhere}
+ .table.stack td[data-label]::before{content:attr(data-label);font-size:12px;line-height:16px;font-weight:600;color:var(--tx2)}
+ .table.stack td.r{text-align:left}
+ .table.stack td.full,.table.stack td.act{grid-column:1 / -1}
+ .table.stack td.act{width:auto;align-items:stretch;white-space:normal}
+ .table.stack td.act::before{content:none}
+ .table.stack td.act .btn{width:100%}
+ .table.stack td[style*="max-width"]{max-width:none !important}
+ .table.stack tbody tr:hover td{background:none}
+}
+}
