@@ -82,6 +82,47 @@ async function inspect(file: File): Promise<Picked> {
   };
 }
 
+/** Columns where one cell can hold several values, written with a | between them. */
+const LIST_COLUMNS = ["languages", "videos", "reels"];
+
+const oneLine = {
+  display: "block",
+  maxWidth: 220,
+  overflow: "hidden",
+  textOverflow: "ellipsis",
+  whiteSpace: "nowrap",
+} as const;
+
+/** One cell of the preview. A cell with several values shows one value per line, and every link opens in a new tab. */
+function CsvCell({ value, several }: { value: string; several: boolean }) {
+  if (!value) return <span className="mut">—</span>;
+  const items = several
+    ? value
+        .split("|")
+        .map((v) => v.trim())
+        .filter(Boolean)
+    : [value];
+  const many = items.length > 1;
+  return (
+    <div className="col" style={{ gap: 4 }}>
+      {many && <span className="sm mut">{items.length} items</span>}
+      {items.map((item, i) =>
+        /^https?:\/\//i.test(item) ? (
+          <a key={i} href={item} target="_blank" rel="noopener noreferrer" title={item} style={{ ...oneLine, fontWeight: 600 }}>
+            {many && `${i + 1}. `}
+            {item}
+          </a>
+        ) : (
+          <span key={i} title={item} style={oneLine}>
+            {many && `${i + 1}. `}
+            {item}
+          </span>
+        ),
+      )}
+    </div>
+  );
+}
+
 /** The file as a table, so the admin can check it before importing. Row numbers match the ones in the error list. */
 function CsvPreview({ picked, onClose }: { picked: Picked; onClose: () => void }) {
   return (
@@ -116,21 +157,9 @@ function CsvPreview({ picked, onClose }: { picked: Picked; onClose: () => void }
                       {noName && <span className="sm" style={{ display: "block", color: "var(--er)" }}>no name, skipped</span>}
                     </td>
                     {picked.header.map((_, c) => {
-                      const value = row[c]?.trim() ?? "";
                       return (
-                        <td key={c} title={value || undefined}>
-                          <span
-                            style={{
-                              display: "block",
-                              maxWidth: 220,
-                              overflow: "hidden",
-                              textOverflow: "ellipsis",
-                              whiteSpace: "nowrap",
-                            }}
-                            className={value ? undefined : "mut"}
-                          >
-                            {value || "—"}
-                          </span>
+                        <td key={c}>
+                          <CsvCell value={row[c]?.trim() ?? ""} several={LIST_COLUMNS.includes(picked.header[c].toLowerCase())} />
                         </td>
                       );
                     })}
@@ -271,6 +300,7 @@ export default function ImportCsvDialog({ onClose, onDone }: { onClose: () => vo
                   <button
                     type="button"
                     className="icon-btn"
+                    style={{ width: 32, height: 32 }}
                     onClick={() => setPreview(true)}
                     disabled={sending}
                     title="View the file as a table"

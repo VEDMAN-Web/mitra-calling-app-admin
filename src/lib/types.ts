@@ -199,6 +199,20 @@ export interface StorageUsage {
   updatedAt: string;
 }
 
+/** GET /api/admin/agora-usage. An estimate from our own call logs, not Agora's own number. */
+export interface AgoraUsage {
+  estimated: true;
+  usedMinutes: number;
+  limitMinutes: number;
+  percentUsed: number;
+  since: string;
+  calls: number;
+  realMinutes: number;
+  recordedMinutes: number;
+  shortCalls: number;
+  updatedAt: string;
+}
+
 /** GET /api/admin/dashboard. Money is in paise (100 paise = ₹1). */
 export interface DashboardData {
   money: { todayPaise: number; todayPayments: number; yesterdayPaise: number; differenceFromYesterdayPaise: number };

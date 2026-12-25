@@ -1,6 +1,7 @@
 "use client";
 
 import AdminShell from "@/components/AdminShell";
+import AgoraUsage from "@/components/AgoraUsage";
 import AppLinks from "@/components/AppLinks";
 import ChangePassword from "@/components/ChangePassword";
 import ModerationSettings from "@/components/ModerationSettings";
@@ -64,7 +65,10 @@ export default function SettingsPage() {
 
         <ModerationSettings />
 
-        <StorageUsage />
+        <div className="g2">
+          <StorageUsage />
+          <AgoraUsage />
+        </div>
       </div>
     </AdminShell>
   );
