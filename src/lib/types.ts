@@ -44,6 +44,8 @@ export interface User {
   avatarUrl?: string;
   imageUrl?: string;
   diamondBalance?: number;
+  /** Real money this user has paid, in paise. Missing if the backend is not updated yet. */
+  totalSpentPaise?: number;
   createdAt?: string;
 }
 

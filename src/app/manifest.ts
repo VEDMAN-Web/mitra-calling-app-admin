@@ -7,8 +7,8 @@ export default function manifest(): MetadataRoute.Manifest {
     short_name: "Crush Call Admin",
     start_url: "/dashboard",
     display: "standalone",
-    background_color: "#F5F7FA",
-    theme_color: "#ffffff",
+    background_color: "#F4F4FB",
+    theme_color: "#F4F4FB",
     icons: [{ src: "/mitra-icon.png", sizes: "512x512", type: "image/png" }],
   };
 }

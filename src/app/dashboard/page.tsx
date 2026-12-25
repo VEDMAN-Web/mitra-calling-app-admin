@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import AdminShell from "@/components/AdminShell";
+import Icon, { type IconName } from "@/components/icons";
 import Sk from "@/components/Sk";
 import { adminFetch } from "@/lib/api";
 import { rupeesFromPaise } from "@/lib/format";
@@ -87,24 +88,28 @@ export default function DashboardPage() {
   const loading = !data && !error;
   const pending = (width: number) => (loading ? <Sk w={width} h="1em" /> : "—");
 
-  const stats: { label: string; value: React.ReactNode; note: React.ReactNode; href?: string }[] = [
+  const stats: { icon: IconName; label: string; value: React.ReactNode; note: React.ReactNode; href?: string }[] = [
     {
+      icon: "wallet",
       label: "Money received",
       value: data ? rupeesFromPaise(data.money.todayPaise) : pending(96),
       note: data ? moneyNote(data.money) : pending(160),
     },
     {
+      icon: "users",
       label: "People using the app now",
       value: data ? count(data.users.usingNow) : pending(72),
       note: data ? `${count(data.users.newToday)} new people joined today · ${count(data.users.total)} in total` : pending(160),
       href: "/users",
     },
     {
+      icon: "shield",
       label: "Real girls online",
       value: data ? `${count(data.partners.realOnline)} of ${count(data.partners.realTotal)}` : pending(96),
       note: "Approved girls",
     },
     {
+      icon: "video",
       label: "Calls today",
       value: data ? count(data.calls.realToday) : pending(72),
       note: "Real calls with girls",
@@ -169,22 +174,26 @@ export default function DashboardPage() {
             {loading && <Sk w={150} h={28} r={999} />}
           </div>
           <div className="g4 tiles">
-            {stats.map((stat) => {
+            {stats.map((stat, i) => {
               const body = (
                 <>
-                  <span className="row" style={{ justifyContent: "space-between", gap: 6, flexWrap: "wrap" }}>
+                  <span className="stat-top">
                     <span className="lbl">{stat.label}</span>
+                    <span className="stat-ic">
+                      <Icon name={stat.icon} />
+                    </span>
                   </span>
                   <span className="val">{stat.value}</span>
                   <span className="note">{stat.note}</span>
                 </>
               );
+              const cls = `card stat ${i === 0 ? "hero" : ""}`;
               return stat.href ? (
-                <Link key={stat.label} href={stat.href} className="card stat" style={{ textDecoration: "none", color: "inherit" }}>
+                <Link key={stat.label} href={stat.href} className={cls} style={{ textDecoration: "none", color: "inherit" }}>
                   {body}
                 </Link>
               ) : (
-                <div key={stat.label} className="card stat">
+                <div key={stat.label} className={cls}>
                   {body}
                 </div>
               );
@@ -201,7 +210,7 @@ export default function DashboardPage() {
           </div>
           <div className="g3">
             {jobs.map((job) => (
-              <article key={job.href} className="card col" style={{ gap: 16 }}>
+              <article key={job.href} className="card col job">
                 <div className="row" style={{ gap: 16 }}>
                   <span className="badge-n" style={{ background: job.bg, color: job.color }}>
                     {job.count}
@@ -209,7 +218,7 @@ export default function DashboardPage() {
                   <h3 className="h3">{job.title}</h3>
                 </div>
                 <p className="desc">{job.why}</p>
-                <Link href={job.href} className="btn btn-p btn-w" style={{ marginTop: "auto", color: "#fff" }}>
+                <Link href={job.href} className="btn btn-p btn-w" style={{ color: "#fff" }}>
                   {job.button}
                 </Link>
               </article>

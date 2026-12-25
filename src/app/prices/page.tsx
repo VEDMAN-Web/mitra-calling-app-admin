@@ -3,11 +3,9 @@
 import { useCallback, useEffect, useLayoutEffect, useState } from "react";
 import AdminShell from "@/components/AdminShell";
 import DiamondPacks from "@/components/DiamondPacks";
-import SampleTag from "@/components/SampleTag";
 import Sk from "@/components/Sk";
 import Toast from "@/components/Toast";
 import { adminFetch } from "@/lib/api";
-import { settingsSample } from "@/lib/sample";
 
 /** A number box with a word before or after it. */
 function Amount({
@@ -35,13 +33,11 @@ function Amount({
 }
 
 export default function PricesPage() {
-  const [form, setForm] = useState(settingsSample);
   const [toast, setToast] = useState<string | null>(null);
 
   useLayoutEffect(() => () => setToast(null), []);
   const hideToast = useCallback(() => setToast(null), []);
 
-  const set = <K extends keyof typeof form>(key: K, value: (typeof form)[K]) => setForm((f) => ({ ...f, [key]: value }));
   // Rupees per diamond of the real packs, reported by the packs table below.
   const [rates, setRates] = useState<number[]>([]);
 
@@ -173,31 +169,11 @@ export default function PricesPage() {
           <div className="ph-t">
             <h1>Prices &amp; timings</h1>
             <p className="desc">
-              Change a number, then press Save changes. Every price is in diamonds, with a rough rupee value under it so
-              you can compare.
+              Change a number, then press the Save button next to it. Every price is in diamonds, with a rough rupee value
+              under it so you can compare.
             </p>
           </div>
-          <div className="ph-act">
-            <SampleTag text="Sample numbers" />
-            <button type="button" className="btn btn-s" onClick={() => setForm(settingsSample)}>
-              Undo changes
-            </button>
-            <button
-              type="button"
-              className="btn btn-p"
-              onClick={() => setToast("Not saved. The settings API is not ready yet.")}
-            >
-              Save changes
-            </button>
-          </div>
         </header>
-
-        <div className="alert wa">
-          <p className="desc">
-            <strong>Only the Super admin should change this page.</strong> Every change affects money and every user at the
-            same time. New numbers are used from the next call.
-          </p>
-        </div>
 
         <section className="card">
           <div className="card-h">
@@ -248,18 +224,6 @@ export default function PricesPage() {
             <div>
               <h2 className="h2">What we pay the real girls</h2>
               <p className="desc">Girls see these numbers in their Partner app. Tell them before you change anything.</p>
-            </div>
-          </div>
-          <div className="setrow">
-            <div>
-              <span className="h3">Daily fixed pay</span>
-              <p className="desc">Paid for every day she was online.</p>
-            </div>
-            <div className="field">
-              <Amount big label="Daily fixed pay" before="₹" after="per day" value={form.dailyPay} onChange={(v) => set("dailyPay", v)} />
-              <span className="hint" style={{ color: "var(--ok)", fontWeight: 600 }}>
-                Agreed
-              </span>
             </div>
           </div>
           <div className="setrow">
@@ -410,29 +374,6 @@ export default function PricesPage() {
                 </>
               )}
             </div>
-          </div>
-        </section>
-
-        <section className="card">
-          <div className="card-h">
-            <div>
-              <h2 className="h2">Gifts</h2>
-              <p className="desc">Users send these to real girls during a call. The girl gets her gift bonus for every diamond spent on gifts.</p>
-            </div>
-          </div>
-          <div className="g3 gifts">
-            {form.gifts.map((gift, i) => (
-              <div key={gift.name} className="field gift">
-                <span className="lbl">{gift.name}</span>
-                <Amount
-                  big
-                  label={`${gift.name} price`}
-                  after="diamonds"
-                  value={gift.diamonds}
-                  onChange={(v) => set("gifts", form.gifts.map((g, j) => (j === i ? { ...g, diamonds: v } : g)))}
-                />
-              </div>
-            ))}
           </div>
         </section>
       </div>

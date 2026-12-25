@@ -4,12 +4,10 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import AdminShell from "@/components/AdminShell";
 import Dialog from "@/components/Dialog";
 import Icon from "@/components/icons";
-import SampleTag from "@/components/SampleTag";
 import Sk from "@/components/Sk";
 import Toast from "@/components/Toast";
 import { adminFetch } from "@/lib/api";
-import { joinedOn, maskPhone } from "@/lib/format";
-import { sampleSpent, SHOW_SAMPLE } from "@/lib/sample";
+import { joinedOn, maskPhone, rupeesFromPaise } from "@/lib/format";
 import type { User } from "@/lib/types";
 
 const LIMIT = 20;
@@ -19,6 +17,11 @@ function contact(user: User) {
   if (user.isGuest) return "Guest";
   if (user.phone) return maskPhone(user.phone);
   return user.email || "No phone or email";
+}
+
+/** Real money paid by this user. A dash if the backend does not send it. */
+function spentText(user: User) {
+  return typeof user.totalSpentPaise === "number" ? rupeesFromPaise(user.totalSpentPaise) : "—";
 }
 
 /** Same columns and card as the real screen, so nothing jumps when the data arrives. */
@@ -180,8 +183,8 @@ export default function UsersPage() {
           <span className="v">{(current.diamondBalance ?? 0).toLocaleString("en-IN")}</span>
         </div>
         <div className="fact">
-          <span className="k">Total spent {SHOW_SAMPLE && "(sample)"}</span>
-          <span className="v">{sampleSpent(current._id)}</span>
+          <span className="k">Total spent</span>
+          <span className="v">{spentText(current)}</span>
         </div>
       </div>
 
@@ -253,7 +256,7 @@ export default function UsersPage() {
                         <th>User</th>
                         <th className="wide">Joined</th>
                         <th className="r">Diamonds</th>
-                        <th className="r wide">Spent {SHOW_SAMPLE && <SampleTag />}</th>
+                        <th className="r wide">Spent</th>
                         <th>Status</th>
                       </tr>
                     </thead>
@@ -272,7 +275,7 @@ export default function UsersPage() {
                           </td>
                           <td className="mut wide">{joinedOn(user.createdAt)}</td>
                           <td className="r num">{(user.diamondBalance ?? 0).toLocaleString("en-IN")}</td>
-                          <td className="r num wide">{sampleSpent(user._id)}</td>
+                          <td className="r num wide">{spentText(user)}</td>
                           <td>
                             {/* Nobody can be blocked yet, so everyone is active. */}
                             <span className="pill ok">Active</span>
@@ -367,7 +370,8 @@ export default function UsersPage() {
           user={giftFor}
           onClose={() => setGiftFor(null)}
           onGiven={(updated, amount) => {
-            setUsers((list) => list?.map((u) => (u._id === updated._id ? updated : u)) ?? null);
+            // Keep the spent amount: the save API does not send it back.
+            setUsers((list) => list?.map((u) => (u._id === updated._id ? { ...u, ...updated } : u)) ?? null);
             setNotice({
               id: updated._id,
               text: `${amount} diamonds given. New balance: ${updated.diamondBalance}.`,
