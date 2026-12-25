@@ -2,7 +2,7 @@
 
 import { useLayoutEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import Icon from "@/components/icons";
+import BrandLogo from "@/components/BrandLogo";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -54,9 +54,7 @@ export default function LoginPage() {
       <div className="auth">
         <aside className="auth-art">
           <div className="row">
-            <span className="sb-logo">
-              <Icon name="video" />
-            </span>
+            <BrandLogo />
             <span style={{ fontSize: 18, fontWeight: 700 }}>Crush Call</span>
           </div>
           <div>
@@ -68,9 +66,7 @@ export default function LoginPage() {
         <div className="auth-form">
           <main className="card login-card">
             <div className="row">
-              <span className="sb-logo">
-                <Icon name="video" />
-              </span>
+              <BrandLogo />
               <span className="col">
                 <span style={{ fontSize: 18, fontWeight: 700, lineHeight: "24px" }}>Crush Call</span>
                 <span className="sm mut">Admin panel</span>

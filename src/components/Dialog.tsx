@@ -7,10 +7,13 @@ import Icon from "@/components/icons";
 export default function Dialog({
   title,
   onClose,
+  wide,
   children,
 }: {
   title: string;
   onClose: () => void;
+  /** A wider popup, for tables. */
+  wide?: boolean;
   children: React.ReactNode;
 }) {
   useEffect(() => {
@@ -21,7 +24,7 @@ export default function Dialog({
 
   return (
     <div className="modal-bg" onClick={onClose}>
-      <div className="modal" role="dialog" aria-modal="true" aria-label={title} onClick={(e) => e.stopPropagation()}>
+      <div className={wide ? "modal wide" : "modal"} role="dialog" aria-modal="true" aria-label={title} onClick={(e) => e.stopPropagation()}>
         <button type="button" className="icon-btn modal-x" onClick={onClose} aria-label="Close">
           <Icon name="close" />
         </button>

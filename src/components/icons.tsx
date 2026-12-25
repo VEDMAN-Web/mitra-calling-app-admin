@@ -80,6 +80,12 @@ const paths = {
     </>
   ),
   chat: <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />,
+  eye: (
+    <>
+      <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z" />
+      <circle cx="12" cy="12" r="3" />
+    </>
+  ),
   menu: <path d="M4 6h16M4 12h16M4 18h16" />,
   check: <path d="m5 12 5 5L20 7" />,
   close: <path d="M18 6 6 18M6 6l12 12" />,

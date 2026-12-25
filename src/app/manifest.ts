@@ -9,6 +9,6 @@ export default function manifest(): MetadataRoute.Manifest {
     display: "standalone",
     background_color: "#F4F4FB",
     theme_color: "#F4F4FB",
-    icons: [{ src: "/mitra-icon.png", sizes: "512x512", type: "image/png" }],
+    icons: [{ src: "/admin-icon-512.png", sizes: "512x512", type: "image/png" }],
   };
 }

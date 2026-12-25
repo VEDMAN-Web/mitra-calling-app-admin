@@ -3,6 +3,7 @@
 import { useEffect, useLayoutEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
+import BrandLogo from "@/components/BrandLogo";
 import Icon, { type IconName } from "@/components/icons";
 import { adminFetch } from "@/lib/api";
 
@@ -46,15 +47,20 @@ const groups: { title?: string; links: NavLink[] }[] = [
 export default function AdminShell({
   children,
   pendingCount,
+  withdrawalCount,
 }: {
   children: React.ReactNode;
   /** Pass this when the page loads that number itself. null means it is still loading. */
   pendingCount?: number | null;
+  /** Withdrawals waiting for the admin. Pass it when the page loads that number itself; otherwise the menu asks the server. */
+  withdrawalCount?: number | null;
 }) {
   const pathname = usePathname();
   const router = useRouter();
   const [fetchedCount, setFetchedCount] = useState(0);
+  const [fetchedWithdrawals, setFetchedWithdrawals] = useState(0);
   const badge = pendingCount ?? fetchedCount;
+  const withdrawalBadge = withdrawalCount ?? fetchedWithdrawals;
   const [menuOpen, setMenuOpen] = useState(false); // side menu on phones
 
   // Next.js keeps hidden pages in memory, so close the menu when leaving.
@@ -76,6 +82,16 @@ export default function AdminShell({
       .catch(() => {});
   }, [pendingCount]);
 
+  // "Requested" withdrawals are the ones the admin still has to pay or reject.
+  useEffect(() => {
+    if (withdrawalCount !== undefined) return;
+    adminFetch("/api/admin/withdrawals?status=requested")
+      .then(async (res) => {
+        if (res.ok) setFetchedWithdrawals(((await res.json()) as { requests: unknown[] }).requests.length);
+      })
+      .catch(() => {});
+  }, [withdrawalCount]);
+
   async function handleLogout() {
     await fetch("/api/logout", { method: "POST" });
     router.push("/login");
@@ -91,9 +107,7 @@ export default function AdminShell({
       <aside className="side">
         <nav className="sb" aria-label="Admin menu">
           <div className="sb-brand">
-            <span className="sb-logo">
-              <Icon name="video" />
-            </span>
+            <BrandLogo />
             <span className="col">
               <span className="sb-name">Crush Call</span>
               <span className="sm mut">Admin panel</span>
@@ -117,6 +131,7 @@ export default function AdminShell({
                     <span className="lbl-full">{link.label}</span>
                     <span className="lbl-short">{link.short ?? link.label}</span>
                     {link.href === "/approvals" && badge > 0 && <span className="bd">{badge}</span>}
+                    {link.href === "/withdrawals" && withdrawalBadge > 0 && <span className="bd">{withdrawalBadge}</span>}
                   </Link>
                 ))}
               </div>

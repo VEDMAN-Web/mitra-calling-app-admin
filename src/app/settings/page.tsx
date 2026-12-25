@@ -2,12 +2,16 @@
 
 import AdminShell from "@/components/AdminShell";
 import AppLinks from "@/components/AppLinks";
+import ChangePassword from "@/components/ChangePassword";
 import ModerationSettings from "@/components/ModerationSettings";
 import StorageUsage from "@/components/StorageUsage";
 import UploadLimits from "@/components/UploadLimits";
 import CallEmojis from "@/components/CallEmojis";
 import QuickMessages from "@/components/QuickMessages";
 import { settingsSample } from "@/lib/sample";
+
+// The App links box is hidden for now, not removed. Set this to true to show it again.
+const SHOW_APP_LINKS = false;
 
 export default function SettingsPage() {
   const { connections } = settingsSample;
@@ -48,13 +52,15 @@ export default function SettingsPage() {
           </div>
         </section>
 
+        <ChangePassword />
+
         <UploadLimits />
 
         <CallEmojis />
 
         <QuickMessages />
 
-        <AppLinks />
+        {SHOW_APP_LINKS && <AppLinks />}
 
         <ModerationSettings />
 

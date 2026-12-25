@@ -219,6 +219,8 @@ export interface RazorpayPayment {
   feePaise?: number | null;
   amountRefundedPaise?: number | null;
   refundStatus?: string | null;
+  taxPaise?: number | null;
+  errorCode?: string | null;
   errorDescription?: string | null;
   createdAt: string;
   user?: { id: string; name?: string } | null;

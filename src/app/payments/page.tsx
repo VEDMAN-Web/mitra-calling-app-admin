@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import AdminShell from "@/components/AdminShell";
+import Dialog from "@/components/Dialog";
 import Sk from "@/components/Sk";
 import { adminFetch } from "@/lib/api";
 import { dateTime, rupeesFromPaise } from "@/lib/format";
@@ -60,6 +61,144 @@ function methodText(p: RazorpayPayment) {
   return [p.method, p.methodDetail].filter(Boolean).join(" · ") || "—";
 }
 
+const NO_REASON = "No reason from the bank.";
+
+/** One payment in full. Opens from the "View" button, so a long failure reason has room to be read. */
+function PaymentDetails({ p, onClose }: { p: RazorpayPayment; onClose: () => void }) {
+  const pill = paymentPill[p.status] ?? { label: p.status, tone: "nt" };
+  const refunded = p.amountRefundedPaise ?? 0;
+  const facts: [string, string][] = [
+    ["User", p.user?.name ?? "—"],
+    ["Diamonds", p.diamonds != null ? p.diamonds.toLocaleString("en-IN") : "—"],
+    ["Method", methodText(p)],
+    ["Time", dateTime(p.createdAt)],
+    ["Razorpay fee", p.feePaise != null ? rupeesFromPaise(p.feePaise) : "—"],
+    ["Refunded", refunded > 0 ? `${rupeesFromPaise(refunded)}${p.refundStatus ? ` (${p.refundStatus})` : ""}` : "—"],
+  ];
+  const ids: [string, string | null | undefined][] = [
+    ["Payment ID", p.id],
+    ["Order ID", p.orderId],
+  ];
+
+  return (
+    <Dialog title="Payment details" onClose={onClose}>
+      <div className="modal-b">
+        <div className="row" style={{ justifyContent: "space-between", flexWrap: "wrap", gap: 8 }}>
+          <span className="num" style={{ fontSize: 28, fontWeight: 700 }}>
+            {rupeesFromPaise(p.amountPaise)}
+          </span>
+          <span className={`pill ${pill.tone}`}>
+            <span className="dot" />
+            {pill.label}
+          </span>
+        </div>
+
+        {p.status === "failed" && (
+          <div className="alert er" role="alert" style={{ flexDirection: "column", alignItems: "flex-start", gap: 4 }}>
+            <strong>Why this payment failed</strong>
+            <span style={{ overflowWrap: "anywhere" }}>{p.errorDescription || NO_REASON}</span>
+            {p.errorCode && <span className="sm">Code: {p.errorCode}</span>}
+          </div>
+        )}
+
+        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
+          {facts.map(([k, v]) => (
+            <div key={k} className="fact">
+              <span className="k">{k}</span>
+              <span className="v" style={{ fontSize: 16, lineHeight: "24px", overflowWrap: "anywhere" }}>
+                {v}
+              </span>
+            </div>
+          ))}
+        </div>
+
+        <div className="col" style={{ gap: 6 }}>
+          {ids.map(([k, v]) => (
+            <span key={k} className="sm" style={{ overflowWrap: "anywhere" }}>
+              <span className="mut">{k}: </span>
+              {v ?? "—"}
+            </span>
+          ))}
+        </div>
+      </div>
+      <div className="modal-f">
+        <button type="button" className="btn btn-p" onClick={onClose}>
+          Close
+        </button>
+      </div>
+    </Dialog>
+  );
+}
+
+/** What the page looks like while it loads: the same cards and table, with grey blocks. */
+function PageSkeleton() {
+  return (
+    <div className="col" style={{ gap: 24 }} role="status" aria-busy="true">
+      <span className="sr-only">Loading…</span>
+      <section className="col" style={{ gap: 12 }} aria-hidden="true">
+        <div className="sec-h">
+          <div className="col" style={{ gap: 8 }}>
+            <Sk w={110} h={22} />
+            <Sk w={200} />
+          </div>
+          <Sk w={180} h={44} r={12} />
+        </div>
+        <div className="card flush">
+          <div className="tscroll">
+            <table className="table">
+              <thead>
+                <tr>
+                  <th>Time</th>
+                  <th>User</th>
+                  <th className="r">Amount</th>
+                  <th>Method</th>
+                  <th>Status</th>
+                  <th className="r">Fee</th>
+                  <th />
+                </tr>
+              </thead>
+              <tbody>
+                {[0, 1, 2, 3, 4, 5].map((i) => (
+                  <tr key={i}>
+                    <td><Sk w={110} /></td>
+                    <td><Sk w={120} /></td>
+                    <td className="r"><Sk w={70} /></td>
+                    <td><Sk w={100} /></td>
+                    <td><Sk w={90} h={26} r={999} /></td>
+                    <td className="r"><Sk w={50} /></td>
+                    <td className="r"><Sk w={50} h={30} r={10} /></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+      <div className="g2" aria-hidden="true">
+        {[0, 1].map((c) => (
+          <section key={c} className="card">
+            <div className="col" style={{ gap: 8, marginBottom: 16 }}>
+              <Sk w={150} h={22} />
+              <Sk w={220} />
+            </div>
+            <div className="list">
+              {[0, 1, 2].map((i) => (
+                <div key={i} className="li">
+                  <span className="grow col" style={{ gap: 8 }}>
+                    <Sk w={130} />
+                    <Sk w={90} h={12} />
+                  </span>
+                  <Sk w={60} />
+                </div>
+              ))}
+            </div>
+          </section>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 function CardError({ text }: { text: string }) {
   return (
     <span className="note" style={{ color: "var(--er)", fontWeight: 600 }} role="alert">
@@ -76,6 +215,7 @@ function PaymentsTable() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
   const [reason, setReason] = useState("");
+  const [viewing, setViewing] = useState<RazorpayPayment | null>(null);
 
   const load = useCallback(async (nextPage: number, nextStatus: string) => {
     setLoading(true);
@@ -152,6 +292,9 @@ function PaymentsTable() {
                 <th>Method</th>
                 <th>Status</th>
                 <th className="r">Fee</th>
+                <th>
+                  <span className="sr-only">Details</span>
+                </th>
               </tr>
             </thead>
             <tbody>
@@ -165,6 +308,7 @@ function PaymentsTable() {
                     <td><Sk w={100} /></td>
                     <td><Sk w={90} h={26} r={999} /></td>
                     <td className="r"><Sk w={50} /></td>
+                    <td className="r"><Sk w={50} h={30} r={10} /></td>
                   </tr>
                 ))}
               {data?.items.map((p) => {
@@ -188,8 +332,19 @@ function PaymentsTable() {
                           {pill.label}
                         </span>
                         {p.status === "failed" && (
-                          <span className="sm" style={{ color: "var(--er)", maxWidth: 260 }}>
-                            {p.errorDescription || "No reason from the bank."}
+                          // One short line. Hover shows all of it; View opens the full reason.
+                          <span
+                            className="sm"
+                            title={p.errorDescription || NO_REASON}
+                            style={{
+                              color: "var(--er)",
+                              maxWidth: 200,
+                              overflow: "hidden",
+                              textOverflow: "ellipsis",
+                              whiteSpace: "nowrap",
+                            }}
+                          >
+                            {p.errorDescription || NO_REASON}
                           </span>
                         )}
                         {p.status !== "failed" && refunded > 0 && (
@@ -200,6 +355,11 @@ function PaymentsTable() {
                       </div>
                     </td>
                     <td data-label="Fee" className="r num">{p.feePaise != null ? rupeesFromPaise(p.feePaise) : "—"}</td>
+                    <td data-label="Details" className="r">
+                      <button type="button" className="btn btn-s btn-sm" onClick={() => setViewing(p)}>
+                        View
+                      </button>
+                    </td>
                   </tr>
                 );
               })}
@@ -240,6 +400,8 @@ function PaymentsTable() {
           </button>
         </div>
       )}
+
+      {viewing && <PaymentDetails p={viewing} onClose={() => setViewing(null)} />}
     </section>
   );
 }
@@ -247,6 +409,7 @@ function PaymentsTable() {
 export default function PaymentsPage() {
   const [data, setData] = useState<RazorpayOverview | null>(null);
   const [error, setError] = useState(false);
+  const [viewing, setViewing] = useState<RazorpayPayment | null>(null);
 
   const load = useCallback(async () => {
     setError(false);
@@ -377,6 +540,8 @@ export default function PaymentsPage() {
           </>
         )}
 
+        {loading && <PageSkeleton />}
+
         {connected && (
           <>
             {failedRecent.length > 0 && (
@@ -408,13 +573,20 @@ export default function PaymentsPage() {
                         <span style={{ fontWeight: 600 }}>
                           {p.user?.name ?? "Unknown user"} · {rupeesFromPaise(p.amountPaise)}
                         </span>
-                        <span className="sm" style={{ color: "var(--er)" }}>
-                          {p.errorDescription || "No reason from the bank."}
+                        <span
+                          className="sm"
+                          title={p.errorDescription || NO_REASON}
+                          style={{ color: "var(--er)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}
+                        >
+                          {p.errorDescription || NO_REASON}
                         </span>
                       </span>
                       <span className="sm mut" style={{ whiteSpace: "nowrap" }}>
                         {methodText(p)} · {dateTime(p.createdAt)}
                       </span>
+                      <button type="button" className="btn btn-s btn-sm" onClick={() => setViewing(p)}>
+                        View
+                      </button>
                     </div>
                   ))}
                 </div>
@@ -519,6 +691,8 @@ export default function PaymentsPage() {
           </>
         )}
       </div>
+
+      {viewing && <PaymentDetails p={viewing} onClose={() => setViewing(null)} />}
     </AdminShell>
   );
 }

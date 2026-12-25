@@ -102,6 +102,13 @@ export default function WithdrawalsPage() {
     loadWithdrawals("all");
   }, [loadSettings, loadWithdrawals]);
 
+  // The menu badge follows this list, so it drops as soon as a request is paid or rejected here.
+  // Only the "All" and "Requested" tabs show every waiting request; on other tabs the menu asks the server itself.
+  const requestedCount =
+    items && !loading && (filter === "all" || filter === "requested")
+      ? items.filter((r) => r.status === "requested").length
+      : undefined;
+
   async function toggleAutoPayout() {
     if (!settings || toggling) return;
     const next = !settings.autoPayoutEnabled;
@@ -229,7 +236,7 @@ export default function WithdrawalsPage() {
   }
 
   return (
-    <AdminShell>
+    <AdminShell withdrawalCount={requestedCount}>
       <div className="wrap">
         <header className="ph">
           <div className="ph-t">
