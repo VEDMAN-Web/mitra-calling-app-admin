@@ -10,11 +10,11 @@ export function fileUrl(path?: string) {
 
 // What the backend keeps for one girl, and how each part is added. Every upload takes ONE file per request.
 //   profile photo   avatar          1 image, replaced when a new one is sent     (needed)
-//   gallery images  assets          at least 3, at most 5, 2 MB each             (needed)
+//   gallery images  assets          at least 1, at most 5, 2 MB each             (needed)
 //   preview video   preview-video   1 video, replaced when a new one is sent     (needed)
 //   profile videos  videos          at least 1 needed for calls, 100 MB each     (needed)
 //   reels           reels           any number, 50 MB each                       (optional)
-export const GALLERY_MIN = 3;
+export const GALLERY_MIN = 1;
 export const GALLERY_MAX = 5;
 export const PROFILE_VIDEOS_MIN = 1;
 export const MAX_AVATAR_MB = 10; // the backend states no limit for the profile photo; this keeps uploads sensible
@@ -23,7 +23,7 @@ export const MAX_PREVIEW_MB = 100; // the backend states no limit for the previe
 export const MAX_VIDEO_MB = 100;
 export const MAX_REEL_MB = 50;
 
-/** Files a profile needs before it is complete: avatar, preview video, 3 gallery images, and at least 1 profile video. */
+/** Files a profile needs before it is complete: avatar, preview video, 1 gallery image, and at least 1 profile video. */
 export const FILES_TOTAL = 2 + GALLERY_MIN + PROFILE_VIDEOS_MIN;
 
 export function filesReady(p: Partner) {

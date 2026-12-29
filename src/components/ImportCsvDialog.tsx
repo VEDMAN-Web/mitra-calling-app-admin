@@ -224,7 +224,7 @@ export default function ImportCsvDialog({ onClose, onDone }: { onClose: () => vo
             {result.created > 0 && (
               <p className="desc">
                 The new girls are in the Profiles list. Gallery images are not part of the CSV, so open each girl and add at least
-                3, then approve her.
+                1, then approve her.
               </p>
             )}
             {result.errors && result.errors.length > 0 && (

@@ -92,7 +92,7 @@ function EditLoader({ id }: { id: string }) {
 
 // Each part of a profile has its own backend address, and every one takes ONE file per request:
 //   profile photo -> PATCH  /partners/{id}                  field "avatar"
-//   gallery image -> POST   /partners/{id}/assets           field "asset"          (3 to 5, 2 MB each)
+//   gallery image -> POST   /partners/{id}/assets           field "asset"          (1 to 5, 2 MB each)
 //   preview video -> POST   /partners/{id}/preview-video    field "previewVideo"   (optional, replaces the old one)
 //   profile video -> POST   /partners/{id}/videos           field "video"          (optional, any number)
 //   reel          -> POST   /partners/{id}/reels            field "reel"           (optional, any number)
