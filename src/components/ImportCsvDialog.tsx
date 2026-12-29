@@ -187,6 +187,7 @@ export default function ImportCsvDialog({ onClose, onDone }: { onClose: () => vo
   const [result, setResult] = useState<Result | null>(null);
   const [over, setOver] = useState(false);
   const [preview, setPreview] = useState(false);
+  const [compress, setCompress] = useState(true);
 
   async function choose(file?: File) {
     if (!file) return;
@@ -200,6 +201,7 @@ export default function ImportCsvDialog({ onClose, onDone }: { onClose: () => vo
     setError(null);
     const fd = new FormData();
     fd.append("file", picked.file);
+    fd.append("compress", compress ? "true" : "false");
     const res = await adminFetch("/api/admin/partners/bulk", { method: "POST", body: fd }).catch(() => null);
     setSending(false);
     if (!res) return setError("Could not reach the server. Check your internet and try again.");
@@ -320,6 +322,37 @@ export default function ImportCsvDialog({ onClose, onDone }: { onClose: () => vo
               </div>
             )}
 
+            <label
+              className="row"
+              style={{
+                alignItems: "flex-start",
+                gap: 10,
+                padding: "10px 12px",
+                borderRadius: 10,
+                border: "1px solid var(--bd)",
+                cursor: sending ? "not-allowed" : "pointer",
+                opacity: sending ? 0.65 : 1,
+              }}
+            >
+              <input
+                type="checkbox"
+                checked={compress}
+                disabled={sending}
+                onChange={(e) => setCompress(e.target.checked)}
+                style={{ marginTop: 3 }}
+              />
+              <span className="col" style={{ gap: 2 }}>
+                <span className="sm" style={{ fontWeight: 600 }}>
+                  Compress videos &amp; optimize images
+                </span>
+                <span className="sm mut">
+                  {compress
+                    ? "Full length, no trimming. Keeps the original automatically if it is already smaller."
+                    : "Faster import. Uploads source files as-is (useful for already compressed links)."}
+                </span>
+              </span>
+            </label>
+
             <details className="sm">
               <summary style={{ cursor: "pointer", fontWeight: 600 }}>Which columns can I use?</summary>
               <div className="col mut" style={{ gap: 6, marginTop: 8 }}>
@@ -351,7 +384,9 @@ export default function ImportCsvDialog({ onClose, onDone }: { onClose: () => vo
             )}
             {sending && (
               <div className="alert in" role="status">
-                Importing… the server is copying the pictures and videos, so this can take a few minutes. Please keep this window open.
+                {compress
+                  ? "Importing… the server is copying and compressing the pictures and videos, so this can take a few minutes. Please keep this window open."
+                  : "Importing… the server is copying the pictures and videos as-is, so this can take a minute. Please keep this window open."}
               </div>
             )}
           </div>
