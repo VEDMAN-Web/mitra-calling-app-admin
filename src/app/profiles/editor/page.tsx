@@ -223,7 +223,7 @@ function Editor({ start }: { start?: Partner }) {
     {
       ok: galleryCount >= GALLERY_MIN,
       done: `Gallery has ${plural(galleryCount, "image")}`,
-      fix: `Gallery needs at least ${GALLERY_MIN} images. It has ${galleryCount}`,
+      fix: `Gallery needs at least ${plural(GALLERY_MIN, "image")}. It has ${galleryCount}`,
       step: 1,
     },
     {
