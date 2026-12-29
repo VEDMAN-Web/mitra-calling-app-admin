@@ -1141,7 +1141,12 @@ function ManageMediaModal({
   async function maybeAutoApprove(updated: Partner): Promise<Partner> {
     if (updated.isReal) return updated;
     if (updated.verificationStatus === "approved" || updated.verificationStatus === "rejected") return updated;
-    const ready = Boolean(updated.avatarUrl && updated.previewUrl && (updated.assets?.length ?? 0) >= GALLERY_MIN);
+    const ready = Boolean(
+      updated.avatarUrl &&
+      updated.previewUrl &&
+      (updated.assets?.length ?? 0) >= GALLERY_MIN &&
+      (updated.videos?.length ?? 0) >= 1
+    );
     if (!ready) return updated;
 
     const res = await adminFetch(`/api/admin/partners/${updated._id}/approve`, { method: "POST" }).catch(() => null);
@@ -1315,7 +1320,7 @@ function ManageMediaModal({
   const reels = partner.reels ?? [];
   const assets = partner.assets ?? [];
   const st = statusPill(partner.verificationStatus);
-  const canApprove = Boolean(partner.avatarUrl && partner.previewUrl && assets.length >= GALLERY_MIN);
+  const canApprove = Boolean(partner.avatarUrl && partner.previewUrl && assets.length >= GALLERY_MIN && videos.length >= 1);
   const activeLimitMb = tab === "preview" ? limits.previewMb : tab === "reel" ? limits.reelMb : limits.videoMb;
   const isMulti = tab === "video" || tab === "reel";
 
@@ -1360,7 +1365,7 @@ function ManageMediaModal({
               <span className="sm">
                 {canApprove
                   ? "All required files are uploaded! Click Approve to make her live."
-                  : `Needs avatar, preview clip & at least ${GALLERY_MIN} gallery images before approval (currently ${assets.length} gallery).`}
+                  : `Needs avatar, preview clip, ${GALLERY_MIN}+ gallery images & 1+ profile video before approval (gallery ${assets.length}/${GALLERY_MIN}, videos ${videos.length}/1).`}
               </span>
               <button
                 type="button"

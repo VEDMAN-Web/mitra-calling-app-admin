@@ -12,21 +12,27 @@ export function fileUrl(path?: string) {
 //   profile photo   avatar          1 image, replaced when a new one is sent     (needed)
 //   gallery images  assets          at least 3, at most 5, 2 MB each             (needed)
 //   preview video   preview-video   1 video, replaced when a new one is sent     (needed)
-//   profile videos  videos          any number, 100 MB each                      (optional)
+//   profile videos  videos          at least 1 needed for calls, 100 MB each     (needed)
 //   reels           reels           any number, 50 MB each                       (optional)
 export const GALLERY_MIN = 3;
 export const GALLERY_MAX = 5;
+export const PROFILE_VIDEOS_MIN = 1;
 export const MAX_AVATAR_MB = 10; // the backend states no limit for the profile photo; this keeps uploads sensible
 export const MAX_GALLERY_MB = 2;
 export const MAX_PREVIEW_MB = 100; // the backend states no limit for the preview video; same as profile videos
 export const MAX_VIDEO_MB = 100;
 export const MAX_REEL_MB = 50;
 
-/** Files a profile needs before it is complete: the profile photo, the preview video and the first 3 gallery images. */
-export const FILES_TOTAL = 2 + GALLERY_MIN;
+/** Files a profile needs before it is complete: avatar, preview video, 3 gallery images, and at least 1 profile video. */
+export const FILES_TOTAL = 2 + GALLERY_MIN + PROFILE_VIDEOS_MIN;
 
 export function filesReady(p: Partner) {
-  return (p.avatarUrl ? 1 : 0) + (p.previewUrl ? 1 : 0) + Math.min(p.assets?.length ?? 0, GALLERY_MIN);
+  return (
+    (p.avatarUrl ? 1 : 0) +
+    (p.previewUrl ? 1 : 0) +
+    Math.min(p.assets?.length ?? 0, GALLERY_MIN) +
+    ((p.videos?.length ?? 0) >= PROFILE_VIDEOS_MIN ? 1 : 0)
+  );
 }
 
 /** Gets every page of a partner list (the backend sends at most 100 at a time). Returns null if a page fails. */

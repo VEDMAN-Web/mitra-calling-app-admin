@@ -226,11 +226,14 @@ function Editor({ start }: { start?: Partner }) {
       fix: `Gallery needs at least ${GALLERY_MIN} images. It has ${galleryCount}`,
       step: 1,
     },
+    {
+      ok: videos.length >= 1,
+      done: `Profile videos has ${plural(videos.length, "video")}`,
+      fix: "At least 1 profile video is needed",
+      step: 2,
+    },
   ];
-  const optional = [
-    { label: "Profile videos", value: plural(videos.length, "video") },
-    { label: "Reels", value: plural(reels.length, "reel") },
-  ];
+  const optional = [{ label: "Reels", value: plural(reels.length, "reel") }];
   const missing = checks.filter((c) => !c.ok);
   const bad = missing.length;
   // She can only be approved once everything that is needed is in.
@@ -675,7 +678,7 @@ function Editor({ start }: { start?: Partner }) {
             <div>
               <h2 className="h2">Videos and reels</h2>
               <p className="desc">
-                The preview video is needed. Profile videos and reels are optional. Each video is saved as soon as you add it, one file at a time.
+                The preview video and at least 1 profile video are needed. Reels are optional. Each video is saved as soon as you add it, one file at a time.
               </p>
             </div>
           </div>
@@ -710,9 +713,9 @@ function Editor({ start }: { start?: Partner }) {
           <div className="up-gallery">
             <UpHead
               title="Profile videos"
-              where={`Recorded videos of her, not live calls. She can have any number, each up to ${limits.videoMb} MB. They cannot be removed from here yet.`}
+              where={`Recorded videos of her used for calls. At least 1 is required before approval, each up to ${limits.videoMb} MB.`}
               zone={[0, 1, 0]}
-              chip={plural(videos.length, "video")}
+              chip={videos.length > 0 ? plural(videos.length, "video") : "Needed (min 1)"}
               ok={videos.length > 0}
             />
             {status("videos")}

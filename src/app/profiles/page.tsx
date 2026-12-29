@@ -174,8 +174,8 @@ export default function ProfilesPage() {
           <div className="ph-t">
             <h1>Profiles</h1>
             <p className="desc">
-              Every girl that users see in the app. A profile is complete when she has a profile photo, a preview video and at
-              least 3 gallery images. Profile videos and reels are optional.
+              Every girl that users see in the app. A profile is complete when she has a profile photo, a preview video, at
+              least 3 gallery images and at least 1 profile video. Reels are optional.
             </p>
           </div>
           <div className="ph-act">
