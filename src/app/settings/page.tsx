@@ -4,6 +4,7 @@ import AdminShell from "@/components/AdminShell";
 import AgoraUsage from "@/components/AgoraUsage";
 import AppLinks from "@/components/AppLinks";
 import ChangePassword from "@/components/ChangePassword";
+import DeveloperToolsCard from "@/components/DeveloperToolsCard";
 import ModerationSettings from "@/components/ModerationSettings";
 import StorageUsage from "@/components/StorageUsage";
 import UploadLimits from "@/components/UploadLimits";
@@ -64,6 +65,8 @@ export default function SettingsPage() {
         {SHOW_APP_LINKS && <AppLinks />}
 
         <ModerationSettings />
+
+        <DeveloperToolsCard />
 
         <div className="g2">
           <StorageUsage />

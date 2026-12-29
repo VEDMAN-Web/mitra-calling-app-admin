@@ -6,6 +6,7 @@ import { usePathname, useRouter } from "next/navigation";
 import BrandLogo from "@/components/BrandLogo";
 import Icon, { type IconName } from "@/components/icons";
 import { adminFetch } from "@/lib/api";
+import { useShowMediaManager } from "@/lib/devTools";
 
 // "short" is the label in the bottom bar on phones. Only "tab" screens sit in that bar; the rest are under "More".
 type NavLink = { href: string; label: string; short?: string; icon: IconName; tab?: boolean };
@@ -57,11 +58,22 @@ export default function AdminShell({
 }) {
   const pathname = usePathname();
   const router = useRouter();
+  const showMediaManager = useShowMediaManager();
   const [fetchedCount, setFetchedCount] = useState(0);
   const [fetchedWithdrawals, setFetchedWithdrawals] = useState(0);
   const badge = pendingCount ?? fetchedCount;
   const withdrawalBadge = withdrawalCount ?? fetchedWithdrawals;
   const [menuOpen, setMenuOpen] = useState(false); // side menu on phones
+
+  const visibleGroups = showMediaManager
+    ? [
+        ...groups,
+        {
+          title: "For developer",
+          links: [{ href: "/media", label: "Media manager", short: "Media", icon: "video" as IconName }],
+        },
+      ]
+    : groups;
 
   // Next.js keeps hidden pages in memory, so close the menu when leaving.
   useLayoutEffect(() => () => setMenuOpen(false), []);
@@ -100,7 +112,7 @@ export default function AdminShell({
 
   const isActive = (href: string) => pathname.startsWith(href);
   // On phones "More" lights up when the open screen is not one of the tabs.
-  const moreActive = !groups.some((g) => g.links.some((l) => l.tab && isActive(l.href)));
+  const moreActive = !visibleGroups.some((g) => g.links.some((l) => l.tab && isActive(l.href)));
 
   return (
     <div className="app">
@@ -115,7 +127,7 @@ export default function AdminShell({
           </div>
 
           <div className="sb-nav">
-            {groups.map((group) => (
+            {visibleGroups.map((group) => (
               <div key={group.title ?? "home"} className="sb-group">
                 {group.title && <span className="sb-cap">{group.title}</span>}
                 {group.links.map((link) => (
@@ -172,7 +184,7 @@ export default function AdminShell({
               </button>
             </div>
 
-            {groups.map((group) => (
+            {visibleGroups.map((group) => (
               <div key={group.title ?? "home"} className="sb-group">
                 {group.title && <span className="sb-cap">{group.title}</span>}
                 {group.links.map((link) => (
