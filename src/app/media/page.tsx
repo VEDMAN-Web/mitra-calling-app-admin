@@ -576,7 +576,7 @@ function CreatePartnerModal({
 }) {
   const [name, setName] = useState("");
   const [age, setAge] = useState("");
-  const [languages, setLanguages] = useState("Hindi, English");
+  const [languages, setLanguages] = useState("Bhojpuri, English");
   const [bio, setBio] = useState("");
   const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
@@ -763,7 +763,7 @@ function CreatePartnerModal({
             </label>
             <label className="field">
               <span className="lbl">Languages</span>
-              <input className="input" value={languages} onChange={(e) => setLanguages(e.target.value)} placeholder="Hindi, English" />
+              <input className="input" value={languages} onChange={(e) => setLanguages(e.target.value)} placeholder="Bhojpuri, English" />
             </label>
             <label className="field">
               <span className="lbl">Phone (optional)</span>
