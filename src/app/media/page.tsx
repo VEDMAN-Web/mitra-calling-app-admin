@@ -1939,17 +1939,15 @@ function ManageMediaModal({
                           <img src={fileUrl(url)} alt={`Gallery ${i + 1}`} loading="lazy" />
                           <span className="dz-badge">{i + 1}</span>
                         </div>
-                        {assets.length > GALLERY_MIN && (
-                          <button
-                            type="button"
-                            className="icon-btn pic-x"
-                            disabled={Boolean(busyText)}
-                            aria-label={`Remove gallery image ${i + 1}`}
-                            onClick={() => setConfirmDelete({ kind: "asset", index: i })}
-                          >
-                            <Icon name="close" size={16} />
-                          </button>
-                        )}
+                        <button
+                          type="button"
+                          className="icon-btn pic-x"
+                          disabled={Boolean(busyText)}
+                          aria-label={`Remove gallery image ${i + 1}`}
+                          onClick={() => setConfirmDelete({ kind: "asset", index: i })}
+                        >
+                          <Icon name="close" size={16} />
+                        </button>
                       </div>
                     ))}
                   </div>

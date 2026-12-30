@@ -13,6 +13,7 @@ type Result = {
   created: number;
   failed: number;
   partners?: { row: number; id: string; name: string }[];
+  warnings?: { row: number; id: string; name: string; missing: string[] }[];
   errors?: { row: number; error: string }[];
 };
 
@@ -220,14 +221,32 @@ export default function ImportCsvDialog({ onClose, onDone }: { onClose: () => vo
         <>
           <div className="modal-b">
             <div className="row" style={{ flexWrap: "wrap", gap: 8 }}>
-              <span className={`pill ${result.created ? "ok" : "nt"}`}>{result.created} added</span>
+              <span className={`pill ${result.created ? "ok" : "nt"}`}>{result.created} added (In review)</span>
+              {result.warnings && result.warnings.length > 0 && (
+                <span className="pill wa">{result.warnings.length} need missing items</span>
+              )}
               <span className={`pill ${result.failed ? "er" : "nt"}`}>{result.failed} not added</span>
             </div>
             {result.created > 0 && (
               <p className="desc">
-                The new girls are in the Profiles list. Gallery images are not part of the CSV, so open each girl and add at least
-                1, then approve her.
+                All new girls are saved as <b>In review</b> (hidden from users). Add any missing files listed below, then
+                approve each girl.
               </p>
+            )}
+            {result.warnings && result.warnings.length > 0 && (
+              <div className="alert wa col" style={{ gap: 8, alignItems: "stretch" }}>
+                <span className="lbl" style={{ margin: 0 }}>Warnings — missing items before approval</span>
+                <ul className="col" style={{ gap: 6, margin: 0, paddingLeft: 20, maxHeight: 200, overflowY: "auto" }}>
+                  {result.warnings.map((w, i) => (
+                    <li key={i} className="sm" style={{ overflowWrap: "anywhere" }}>
+                      <b>
+                        Row {w.row} ({w.name}):
+                      </b>{" "}
+                      missing {w.missing.join(", ")}
+                    </li>
+                  ))}
+                </ul>
+              </div>
             )}
             {result.errors && result.errors.length > 0 && (
               <div className="col" style={{ gap: 8 }}>
@@ -252,8 +271,9 @@ export default function ImportCsvDialog({ onClose, onDone }: { onClose: () => vo
       ) : (
         <>
           <p className="desc">
-            One girl per row. Only <b>name</b> is needed; every other column is optional. Pictures and videos must be links the server
-            can open; each one is copied into our own storage.
+            One girl per row. Only <b>name</b> is needed; every other column is optional. All imported girls start as{" "}
+            <b>In review</b> (hidden from users) until you add any missing files and approve them. Pictures and videos must be
+            links the server can open; each one is copied into our own storage.
           </p>
           <div className="modal-b">
             <label

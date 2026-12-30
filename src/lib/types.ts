@@ -24,6 +24,7 @@ export interface Partner {
   verificationStatus: VerificationStatus;
   rejectionReason?: string;
   isOnline?: boolean;
+  isHidden?: boolean;
   isReal?: boolean;
   wallet?: {
     availablePaise: number;

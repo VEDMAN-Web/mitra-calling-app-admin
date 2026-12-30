@@ -2,7 +2,7 @@
 // Nothing here is real. Set SHOW_SAMPLE to false to hide all of it at once.
 import type { Partner } from "@/lib/types";
 
-export const SHOW_SAMPLE = true;
+export const SHOW_SAMPLE = false;
 
 const spent = ["₹697", "₹99", "₹1,295", "₹49", "₹0", "₹99", "₹2,190", "₹0"];
 

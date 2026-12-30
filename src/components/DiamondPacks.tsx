@@ -38,6 +38,7 @@ export default function DiamondPacks({ onRates }: { onRates?: (rates: number[]) 
   const [drafts, setDrafts] = useState<Record<string, Draft>>({});
   const [loadError, setLoadError] = useState(false);
   const [savingId, setSavingId] = useState<string | null>(null);
+  const [editingId, setEditingId] = useState<string | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [toast, setToast] = useState<string | null>(null);
 
@@ -104,6 +105,7 @@ export default function DiamondPacks({ onRates }: { onRates?: (rates: number[]) 
       return;
     }
     setToast(`${d.label.trim()} saved.`);
+    setEditingId(null);
     load(); // show exactly what the backend now has
   }
 
@@ -162,24 +164,45 @@ export default function DiamondPacks({ onRates }: { onRates?: (rates: number[]) 
               const d = drafts[pack._id] ?? draftOf(pack);
               const base = draftOf(pack);
               const changed = (Object.keys(base) as (keyof Draft)[]).some((k) => base[k] !== d[k]);
+              const isEditing = editingId === pack._id;
+              const highlighted = isEditing || changed;
+              const activeBox = highlighted ? { borderColor: "var(--p)", boxShadow: "0 0 0 3px var(--p-100)" } : undefined;
               const rate = perDiamond(d.price, d.diamonds);
               const busy = savingId === pack._id;
               return (
-                <tr key={pack._id} className={changed ? "sel" : ""}>
+                <tr key={pack._id} className={highlighted ? "sel" : ""}>
                   <td className="c-name">
-                    <label className="ig">
-                      <input value={d.label} aria-label="Pack name" onChange={(e) => change(pack._id, { label: e.target.value })} />
+                    <label className="ig" style={activeBox}>
+                      <input
+                        id={`pack-name-${pack._id}`}
+                        value={d.label}
+                        aria-label="Pack name"
+                        onFocus={() => setEditingId(pack._id)}
+                        onChange={(e) => change(pack._id, { label: e.target.value })}
+                      />
                     </label>
                   </td>
                   <td className="c-price">
-                    <label className="ig">
+                    <label className="ig" style={activeBox}>
                       <span className="unit">₹</span>
-                      <input value={d.price} inputMode="decimal" aria-label="Price" onChange={(e) => change(pack._id, { price: e.target.value })} />
+                      <input
+                        value={d.price}
+                        inputMode="decimal"
+                        aria-label="Price"
+                        onFocus={() => setEditingId(pack._id)}
+                        onChange={(e) => change(pack._id, { price: e.target.value })}
+                      />
                     </label>
                   </td>
                   <td className="c-dia">
-                    <label className="ig">
-                      <input value={d.diamonds} inputMode="numeric" aria-label="Diamonds" onChange={(e) => change(pack._id, { diamonds: e.target.value })} />
+                    <label className="ig" style={{ minWidth: 172, ...activeBox }}>
+                      <input
+                        value={d.diamonds}
+                        inputMode="numeric"
+                        aria-label="Diamonds"
+                        onFocus={() => setEditingId(pack._id)}
+                        onChange={(e) => change(pack._id, { diamonds: e.target.value })}
+                      />
                       <span className="unit">diamonds</span>
                     </label>
                   </td>
@@ -198,16 +221,41 @@ export default function DiamondPacks({ onRates }: { onRates?: (rates: number[]) 
                     </span>
                   </td>
                   <td className="act c-act">
-                    <span className="row" style={{ justifyContent: "flex-end", gap: 8 }}>
-                      {changed && (
+                    <span className="row" style={{ justifyContent: "flex-end", gap: 8, whiteSpace: "nowrap" }}>
+                      {changed || isEditing ? (
                         <>
-                          <button type="button" className="btn btn-s btn-sm" disabled={busy} onClick={() => change(pack._id, base)}>
-                            Undo
+                          <button
+                            type="button"
+                            className="btn btn-s btn-sm"
+                            disabled={busy}
+                            onClick={() => {
+                              change(pack._id, base);
+                              setEditingId(null);
+                              setErrors((e) => ({ ...e, [pack._id]: "" }));
+                            }}
+                          >
+                            {changed ? "Undo" : "Cancel"}
                           </button>
-                          <button type="button" className="btn btn-p btn-sm" disabled={busy} onClick={() => save(pack)}>
+                          <button type="button" className="btn btn-p btn-sm" disabled={busy || !changed} onClick={() => save(pack)}>
                             {busy ? "Saving…" : "Save"}
                           </button>
                         </>
+                      ) : (
+                        <button
+                          type="button"
+                          className="btn btn-s btn-sm"
+                          style={{ height: 36, padding: "0 12px", fontSize: 13 }}
+                          title={`Edit ${pack.label}`}
+                          aria-label={`Edit ${pack.label}`}
+                          onClick={() => {
+                            setEditingId(pack._id);
+                            const el = document.getElementById(`pack-name-${pack._id}`) as HTMLInputElement | null;
+                            el?.focus();
+                          }}
+                        >
+                          <Icon name="edit" size={15} />
+                          Edit
+                        </button>
                       )}
                       <button
                         type="button"
