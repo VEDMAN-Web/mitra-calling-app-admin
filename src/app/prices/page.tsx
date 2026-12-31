@@ -48,8 +48,6 @@ export default function PricesPage() {
   const [callInrText, setCallInrText] = useState("");
   const [savedGiftInr, setSavedGiftInr] = useState<number | null>(null);
   const [giftInrText, setGiftInrText] = useState("");
-  const [savedUnarchiveHours, setSavedUnarchiveHours] = useState<number | null>(null);
-  const [unarchiveHoursText, setUnarchiveHoursText] = useState("");
   const [rateError, setRateError] = useState(false);
   const [savingRate, setSavingRate] = useState(false);
 
@@ -60,13 +58,11 @@ export default function PricesPage() {
       ratePerMinute?: number;
       partnerInrPerCallDiamond?: number;
       partnerInrPerGiftDiamond?: number;
-      realPartnerUnarchiveHours?: number;
     }) : null;
     const rate = Number(data?.ratePerMinute);
     const callInr = Number(data?.partnerInrPerCallDiamond);
     const giftInr = Number(data?.partnerInrPerGiftDiamond);
-    const unarchiveHours = Number(data?.realPartnerUnarchiveHours ?? 4);
-    if (!Number.isFinite(rate) || !Number.isFinite(callInr) || !Number.isFinite(giftInr) || !Number.isFinite(unarchiveHours)) {
+    if (!Number.isFinite(rate) || !Number.isFinite(callInr) || !Number.isFinite(giftInr)) {
       return setRateError(true);
     }
     setSavedRate(rate);
@@ -75,8 +71,6 @@ export default function PricesPage() {
     setCallInrText(String(callInr));
     setSavedGiftInr(giftInr);
     setGiftInrText(String(giftInr));
-    setSavedUnarchiveHours(unarchiveHours);
-    setUnarchiveHoursText(String(unarchiveHours));
   }, []);
 
   useEffect(() => {
@@ -96,15 +90,10 @@ export default function PricesPage() {
   const giftInrValid = giftInrText.trim() !== "" && Number.isFinite(giftInr) && giftInr >= 0;
   const giftInrChanged = savedGiftInr !== null && giftInrText.trim() !== String(savedGiftInr);
 
-  const unarchiveHours = Number(unarchiveHoursText);
-  const unarchiveHoursValid = unarchiveHoursText.trim() !== "" && Number.isFinite(unarchiveHours) && unarchiveHours >= 0;
-  const unarchiveHoursChanged = savedUnarchiveHours !== null && unarchiveHoursText.trim() !== String(savedUnarchiveHours);
-
   async function saveRates(payload: {
     ratePerMinute?: number;
     partnerInrPerCallDiamond?: number;
     partnerInrPerGiftDiamond?: number;
-    realPartnerUnarchiveHours?: number;
   }, successMsg: string) {
     setSavingRate(true);
     const res = await adminFetch("/api/admin/call-rates", {
@@ -121,7 +110,6 @@ export default function PricesPage() {
       ratePerMinute: number;
       partnerInrPerCallDiamond: number;
       partnerInrPerGiftDiamond: number;
-      realPartnerUnarchiveHours: number;
     };
     setSavedRate(updated.ratePerMinute);
     setRateText(String(updated.ratePerMinute));
@@ -129,8 +117,6 @@ export default function PricesPage() {
     setCallInrText(String(updated.partnerInrPerCallDiamond));
     setSavedGiftInr(updated.partnerInrPerGiftDiamond);
     setGiftInrText(String(updated.partnerInrPerGiftDiamond));
-    setSavedUnarchiveHours(updated.realPartnerUnarchiveHours);
-    setUnarchiveHoursText(String(updated.realPartnerUnarchiveHours));
     setToast(successMsg);
   }
 
@@ -147,14 +133,6 @@ export default function PricesPage() {
   function savePartnerGiftInr() {
     if (!giftInrValid) return setToast("Write the gift rupee rate as a number, 0 or more.");
     void saveRates({ partnerInrPerGiftDiamond: giftInr }, "Partner gift diamond rate saved.");
-  }
-
-  function saveUnarchiveHours() {
-    if (!unarchiveHoursValid) return setToast("Write hours as a number, 0 or more.");
-    void saveRates(
-      { realPartnerUnarchiveHours: unarchiveHours },
-      "Real partner unarchive timing saved."
-    );
   }
 
   const rupees =
@@ -315,67 +293,6 @@ export default function PricesPage() {
         </section>
 
         <DiamondPacks onRates={setRates} />
-
-        <section className="card">
-          <div className="card-h">
-            <div>
-              <h2 className="h2">Profile timings</h2>
-              <p className="desc">Live timing controls applied across Discover, Favorites, and video calls.</p>
-            </div>
-          </div>
-          <div className="setrow">
-            <div>
-              <span className="h3">Real girl unarchive time</span>
-              <p className="desc">
-                When all call videos of a real partner (isReal) are watched, she archives for that user and automatically
-                unarchives after these hours (default 4 hours). Fake partners stay archived permanently.
-              </p>
-            </div>
-            <div className="field">
-              {savedUnarchiveHours === null && !rateError ? (
-                <Sk h={56} r={12} />
-              ) : rateError ? (
-                <div className="alert er" role="alert" style={{ alignItems: "center", justifyContent: "space-between" }}>
-                  Could not load timing.
-                  <button type="button" className="btn btn-s btn-sm" onClick={loadRate}>
-                    Try again
-                  </button>
-                </div>
-              ) : (
-                <>
-                  <Amount big label="Real girl unarchive hours" after="hours" value={unarchiveHoursText} onChange={setUnarchiveHoursText} />
-                  <span className="hint" style={unarchiveHoursText.trim() !== "" && !unarchiveHoursValid ? { color: "var(--er)" } : undefined}>
-                    {unarchiveHoursText.trim() !== "" && !unarchiveHoursValid
-                      ? "Write a number, 0 or more."
-                      : unarchiveHours === 0
-                        ? "Unarchives immediately (useful for testing)"
-                        : `Unarchives after ${unarchiveHours} hour${unarchiveHours === 1 ? "" : "s"}`}
-                  </span>
-                  <span className="row" style={{ gap: 8, marginTop: 4 }}>
-                    <button
-                      type="button"
-                      className="btn btn-p btn-sm"
-                      disabled={!unarchiveHoursChanged || !unarchiveHoursValid || savingRate}
-                      onClick={saveUnarchiveHours}
-                    >
-                      {savingRate ? "Saving…" : "Save timing"}
-                    </button>
-                    {unarchiveHoursChanged && (
-                      <button
-                        type="button"
-                        className="btn btn-s btn-sm"
-                        disabled={savingRate}
-                        onClick={() => setUnarchiveHoursText(String(savedUnarchiveHours))}
-                      >
-                        Undo
-                      </button>
-                    )}
-                  </span>
-                </>
-              )}
-            </div>
-          </div>
-        </section>
       </div>
 
       <Toast text={toast} onDone={hideToast} />

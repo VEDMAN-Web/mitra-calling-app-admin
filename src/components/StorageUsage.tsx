@@ -6,6 +6,19 @@ import { adminFetch } from "@/lib/api";
 import { dateTime, fileSize } from "@/lib/format";
 import type { StorageUsage as StorageUsageData } from "@/lib/types";
 
+const FOLDER_LABELS: Record<string, string> = {
+  partnerPreviewClips: "Partner videos & preview clips",
+  partnerReels: "Partner reels",
+  partners: "Partner images",
+  chat: "Chat images",
+  users: "User images",
+  "(other)": "Other files",
+};
+
+function folderDisplayName(name: string): string {
+  return FOLDER_LABELS[name] ?? name;
+}
+
 /** How much Cloudflare R2 storage the photos and videos use. The backend counts the files and reuses the answer for 5 minutes. */
 export default function StorageUsage() {
   const [usage, setUsage] = useState<StorageUsageData | null>(null);
@@ -72,7 +85,9 @@ export default function StorageUsage() {
           {usage.folders.map((f) => (
             <div key={f.name} className="li">
               <span className="grow col">
-                <span style={{ fontWeight: 600 }}>{f.name}</span>
+                <span style={{ fontWeight: 600 }} title={f.name}>
+                  {folderDisplayName(f.name)}
+                </span>
                 <span className="sm mut">{f.files} files</span>
               </span>
               <span>{fileSize(f.bytes)}</span>

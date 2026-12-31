@@ -397,7 +397,7 @@ a,button,select{touch-action:manipulation}
 .swl{display:inline-flex;align-items:center;gap:8px}
 .only-sm{display:none}
 .gift{padding:16px;border-radius:var(--r);background:var(--sf2)}
-.table.profiles .prog{grid-template-columns:repeat(5,minmax(0,1fr))}
+.table.profiles .prog{grid-template-columns:repeat(6,minmax(0,1fr))}
 .steps li{display:flex}
 .drop.upload{position:relative;overflow:hidden;aspect-ratio:auto;height:200px}
 .drop.upload img,.drop.upload video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}

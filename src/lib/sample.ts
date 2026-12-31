@@ -2,7 +2,7 @@
 // Nothing here is real. Set SHOW_SAMPLE to false to hide all of it at once.
 import type { Partner } from "@/lib/types";
 
-export const SHOW_SAMPLE = true;
+export const SHOW_SAMPLE = false;
 
 const spent = ["₹697", "₹99", "₹1,295", "₹49", "₹0", "₹99", "₹2,190", "₹0"];
 
@@ -26,7 +26,7 @@ export function sampleApplicants(): Partner[] {
     name,
     phone: `+91981234530${i}`,
     age: 23 + i,
-    languages: ["Hindi", "Gujarati"],
+    languages: ["Bhojpuri", "Gujarati"],
     verificationStatus: "in_review",
     idDocument: { type: "aadhaar", imageUrl: picture("SAMPLE ID CARD") },
     selfieImageUrl: picture("SAMPLE SELFIE"),
@@ -37,11 +37,11 @@ export function sampleApplicants(): Partner[] {
 export function sampleProfiles(): Partner[] {
   // The number is how many of the 5 needed files she has: profile photo, preview video, then 3 gallery images.
   const rows: [string, number, string[], number][] = [
-    ["Riya", 24, ["Hindi"], 5],
-    ["Ananya", 23, ["Hindi", "English"], 5],
+    ["Riya", 24, ["Bhojpuri"], 5],
+    ["Ananya", 23, ["Bhojpuri", "English"], 5],
     ["Meera", 22, ["Gujarati"], 5],
     ["Kavya", 25, ["Marathi"], 4],
-    ["Pooja", 24, ["Hindi"], 5],
+    ["Pooja", 24, ["Bhojpuri"], 5],
     ["Tanya", 22, ["Punjabi"], 2],
   ];
   return rows.map(([name, age, languages, files], i) => ({

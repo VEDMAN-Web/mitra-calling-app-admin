@@ -13,6 +13,7 @@ type Result = {
   created: number;
   failed: number;
   partners?: { row: number; id: string; name: string }[];
+  warnings?: { row: number; id: string; name: string; missing: string[] }[];
   errors?: { row: number; error: string }[];
 };
 
@@ -187,6 +188,7 @@ export default function ImportCsvDialog({ onClose, onDone }: { onClose: () => vo
   const [result, setResult] = useState<Result | null>(null);
   const [over, setOver] = useState(false);
   const [preview, setPreview] = useState(false);
+  const [compress, setCompress] = useState(true);
 
   async function choose(file?: File) {
     if (!file) return;
@@ -200,6 +202,7 @@ export default function ImportCsvDialog({ onClose, onDone }: { onClose: () => vo
     setError(null);
     const fd = new FormData();
     fd.append("file", picked.file);
+    fd.append("compress", compress ? "true" : "false");
     const res = await adminFetch("/api/admin/partners/bulk", { method: "POST", body: fd }).catch(() => null);
     setSending(false);
     if (!res) return setError("Could not reach the server. Check your internet and try again.");
@@ -218,14 +221,32 @@ export default function ImportCsvDialog({ onClose, onDone }: { onClose: () => vo
         <>
           <div className="modal-b">
             <div className="row" style={{ flexWrap: "wrap", gap: 8 }}>
-              <span className={`pill ${result.created ? "ok" : "nt"}`}>{result.created} added</span>
+              <span className={`pill ${result.created ? "ok" : "nt"}`}>{result.created} added (In review)</span>
+              {result.warnings && result.warnings.length > 0 && (
+                <span className="pill wa">{result.warnings.length} need missing items</span>
+              )}
               <span className={`pill ${result.failed ? "er" : "nt"}`}>{result.failed} not added</span>
             </div>
             {result.created > 0 && (
               <p className="desc">
-                The new girls are in the Profiles list. Gallery images are not part of the CSV, so open each girl and add at least
-                3, then approve her.
+                All new girls are saved as <b>In review</b> (hidden from users). Add any missing files listed below, then
+                approve each girl.
               </p>
+            )}
+            {result.warnings && result.warnings.length > 0 && (
+              <div className="alert wa col" style={{ gap: 8, alignItems: "stretch" }}>
+                <span className="lbl" style={{ margin: 0 }}>Warnings — missing items before approval</span>
+                <ul className="col" style={{ gap: 6, margin: 0, paddingLeft: 20, maxHeight: 200, overflowY: "auto" }}>
+                  {result.warnings.map((w, i) => (
+                    <li key={i} className="sm" style={{ overflowWrap: "anywhere" }}>
+                      <b>
+                        Row {w.row} ({w.name}):
+                      </b>{" "}
+                      missing {w.missing.join(", ")}
+                    </li>
+                  ))}
+                </ul>
+              </div>
             )}
             {result.errors && result.errors.length > 0 && (
               <div className="col" style={{ gap: 8 }}>
@@ -250,8 +271,9 @@ export default function ImportCsvDialog({ onClose, onDone }: { onClose: () => vo
       ) : (
         <>
           <p className="desc">
-            One girl per row. Only <b>name</b> is needed; every other column is optional. Pictures and videos must be links the server
-            can open; each one is copied into our own storage.
+            One girl per row. Only <b>name</b> is needed; every other column is optional. All imported girls start as{" "}
+            <b>In review</b> (hidden from users) until you add any missing files and approve them. Pictures and videos must be
+            links the server can open; each one is copied into our own storage.
           </p>
           <div className="modal-b">
             <label
@@ -320,6 +342,37 @@ export default function ImportCsvDialog({ onClose, onDone }: { onClose: () => vo
               </div>
             )}
 
+            <label
+              className="row"
+              style={{
+                alignItems: "flex-start",
+                gap: 10,
+                padding: "10px 12px",
+                borderRadius: 10,
+                border: "1px solid var(--bd)",
+                cursor: sending ? "not-allowed" : "pointer",
+                opacity: sending ? 0.65 : 1,
+              }}
+            >
+              <input
+                type="checkbox"
+                checked={compress}
+                disabled={sending}
+                onChange={(e) => setCompress(e.target.checked)}
+                style={{ marginTop: 3 }}
+              />
+              <span className="col" style={{ gap: 2 }}>
+                <span className="sm" style={{ fontWeight: 600 }}>
+                  Compress videos &amp; optimize images
+                </span>
+                <span className="sm mut">
+                  {compress
+                    ? "Full length, no trimming. Keeps the original automatically if it is already smaller."
+                    : "Faster import. Uploads source files as-is (useful for already compressed links)."}
+                </span>
+              </span>
+            </label>
+
             <details className="sm">
               <summary style={{ cursor: "pointer", fontWeight: 600 }}>Which columns can I use?</summary>
               <div className="col mut" style={{ gap: 6, marginTop: 8 }}>
@@ -351,7 +404,9 @@ export default function ImportCsvDialog({ onClose, onDone }: { onClose: () => vo
             )}
             {sending && (
               <div className="alert in" role="status">
-                Importing… the server is copying the pictures and videos, so this can take a few minutes. Please keep this window open.
+                {compress
+                  ? "Importing… the server is copying and compressing the pictures and videos, so this can take a few minutes. Please keep this window open."
+                  : "Importing… the server is copying the pictures and videos as-is, so this can take a minute. Please keep this window open."}
               </div>
             )}
           </div>

@@ -92,7 +92,7 @@ function EditLoader({ id }: { id: string }) {
 
 // Each part of a profile has its own backend address, and every one takes ONE file per request:
 //   profile photo -> PATCH  /partners/{id}                  field "avatar"
-//   gallery image -> POST   /partners/{id}/assets           field "asset"          (3 to 5, 2 MB each)
+//   gallery image -> POST   /partners/{id}/assets           field "asset"          (1 to 5, 2 MB each)
 //   preview video -> POST   /partners/{id}/preview-video    field "previewVideo"   (optional, replaces the old one)
 //   profile video -> POST   /partners/{id}/videos           field "video"          (optional, any number)
 //   reel          -> POST   /partners/{id}/reels            field "reel"           (optional, any number)
@@ -172,7 +172,7 @@ function Editor({ start }: { start?: Partner }) {
   const [sectionError, setSectionError] = useState<{ section: Section; text: string } | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
-  const [removing, setRemoving] = useState<{ kind: "assets" | "reels"; index: number } | null>(null);
+  const [removing, setRemoving] = useState<{ kind: "avatar" } | { kind: "assets" | "videos" | "reels"; index: number } | null>(null);
   const [deciding, setDeciding] = useState(false); // approving or rejecting
   const [rejecting, setRejecting] = useState(false); // the reject popup is open
 
@@ -223,14 +223,17 @@ function Editor({ start }: { start?: Partner }) {
     {
       ok: galleryCount >= GALLERY_MIN,
       done: `Gallery has ${plural(galleryCount, "image")}`,
-      fix: `Gallery needs at least ${GALLERY_MIN} images. It has ${galleryCount}`,
+      fix: `Gallery needs at least ${plural(GALLERY_MIN, "image")}. It has ${galleryCount}`,
       step: 1,
     },
+    {
+      ok: videos.length >= 1,
+      done: `Profile videos has ${plural(videos.length, "video")}`,
+      fix: "At least 1 profile video is needed",
+      step: 2,
+    },
   ];
-  const optional = [
-    { label: "Profile videos", value: plural(videos.length, "video") },
-    { label: "Reels", value: plural(reels.length, "reel") },
-  ];
+  const optional = [{ label: "Reels", value: plural(reels.length, "reel") }];
   const missing = checks.filter((c) => !c.ok);
   const bad = missing.length;
   // She can only be approved once everything that is needed is in.
@@ -375,11 +378,22 @@ function Editor({ start }: { start?: Partner }) {
       setToast("Sample girl: nothing was removed.");
       return;
     }
-    const section: Section = target.kind === "assets" ? "gallery" : "reels";
+    const section: Section =
+      target.kind === "avatar"
+        ? "avatar"
+        : target.kind === "assets"
+          ? "gallery"
+          : target.kind === "videos"
+            ? "videos"
+            : "reels";
     setError(null);
     setSectionError(null);
     setJob({ section, text: "Removing…" });
-    const r = await callApi(`/api/admin/partners/${girl._id}/${target.kind}/${target.index}`, { method: "DELETE" });
+    const url =
+      target.kind === "avatar"
+        ? `/api/admin/partners/${girl._id}/avatar`
+        : `/api/admin/partners/${girl._id}/${target.kind}/${target.index}`;
+    const r = await callApi(url, { method: "DELETE" });
     if (r.ok) await applyAnswer(SPECS[section], r.partner);
     setJob(null);
     if (r.ok) setToast("Removed.");
@@ -627,6 +641,7 @@ function Editor({ start }: { start?: Partner }) {
                 saved={Boolean(girl.avatarUrl)}
                 disabled={working}
                 onFiles={(files) => upload("avatar", files)}
+                onRemove={girl.avatarUrl && !working ? () => setRemoving({ kind: "avatar" }) : undefined}
               />
             </div>
           </div>
@@ -646,7 +661,7 @@ function Editor({ start }: { start?: Partner }) {
                   label={`Gallery image ${i + 1}`}
                   src={fileUrl(path)!}
                   badge={String(i + 1)}
-                  onRemove={galleryCount > GALLERY_MIN && !working ? () => setRemoving({ kind: "assets", index: i }) : undefined}
+                  onRemove={working ? undefined : () => setRemoving({ kind: "assets", index: i })}
                 />
               ))}
               {galleryCount < GALLERY_MAX && (
@@ -659,11 +674,6 @@ function Editor({ start }: { start?: Partner }) {
                 />
               )}
             </div>
-            {galleryCount <= GALLERY_MIN && galleryCount > 0 && (
-              <p className="hint">
-                Images cannot be removed while she has {GALLERY_MIN} or fewer. To swap one, add the new image first, then remove the old one.
-              </p>
-            )}
           </div>
           </div>
         </section>
@@ -675,7 +685,7 @@ function Editor({ start }: { start?: Partner }) {
             <div>
               <h2 className="h2">Videos and reels</h2>
               <p className="desc">
-                The preview video is needed. Profile videos and reels are optional. Each video is saved as soon as you add it, one file at a time.
+                The preview video and at least 1 profile video are needed. Reels are optional. Each video is saved as soon as you add it, one file at a time.
               </p>
             </div>
           </div>
@@ -710,15 +720,22 @@ function Editor({ start }: { start?: Partner }) {
           <div className="up-gallery">
             <UpHead
               title="Profile videos"
-              where={`Recorded videos of her, not live calls. She can have any number, each up to ${limits.videoMb} MB. They cannot be removed from here yet.`}
+              where={`Recorded videos of her used for calls. At least 1 is required before approval, each up to ${limits.videoMb} MB.`}
               zone={[0, 1, 0]}
-              chip={plural(videos.length, "video")}
+              chip={videos.length > 0 ? plural(videos.length, "video") : "Needed (min 1)"}
               ok={videos.length > 0}
             />
             {status("videos")}
             <div className="up-tiles">
               {videos.map((path, i) => (
-                <Tile key={path} label={`Profile video ${i + 1}`} src={fileUrl(path)!} video badge={String(i + 1)} />
+                <Tile
+                  key={path}
+                  label={`Profile video ${i + 1}`}
+                  src={fileUrl(path)!}
+                  video
+                  badge={String(i + 1)}
+                  onRemove={working ? undefined : () => setRemoving({ kind: "videos", index: i })}
+                />
               ))}
               <Dropzone
                 label="Add profile videos"
@@ -881,8 +898,27 @@ function Editor({ start }: { start?: Partner }) {
       {deleting && girl && <DeleteGirlDialog name={girl.name} onClose={closeDelete} onConfirm={remove} />}
       {rejecting && girl && <RejectDialog name={girl.name} onClose={closeRejecting} onConfirm={(reason) => decide("reject", reason)} />}
       {removing && (
-        <Dialog title={removing.kind === "assets" ? "Remove this gallery image?" : "Remove this reel?"} onClose={closeRemoving}>
-          <p className="desc">It is deleted for good and cannot be brought back.</p>
+        <Dialog
+          title={
+            removing.kind === "avatar"
+              ? "Remove this profile photo?"
+              : removing.kind === "assets"
+                ? "Remove this gallery image?"
+                : removing.kind === "videos"
+                  ? "Remove this profile video?"
+                  : "Remove this reel?"
+          }
+          onClose={closeRemoving}
+        >
+          <p className="desc">
+            {removing.kind === "avatar"
+              ? "It is deleted for good and cannot be brought back. A profile photo is needed before approval."
+              : removing.kind === "assets" && galleryCount <= GALLERY_MIN
+                ? `It is deleted for good and cannot be brought back. At least ${GALLERY_MIN} gallery image is needed before approval.`
+                : removing.kind === "videos" && videos.length <= 1
+                  ? "It is deleted for good and cannot be brought back. At least 1 profile video is needed before approval."
+                  : "It is deleted for good and cannot be brought back."}
+          </p>
           <div className="modal-f">
             <button type="button" className="btn btn-s" onClick={closeRemoving}>
               Cancel
@@ -974,6 +1010,7 @@ function Dropzone({
   saved,
   disabled,
   onFiles,
+  onRemove,
 }: {
   label: string;
   accept: string;
@@ -983,6 +1020,7 @@ function Dropzone({
   saved?: boolean;
   disabled?: boolean;
   onFiles: (files: File[]) => void;
+  onRemove?: () => void;
 }) {
   const [over, setOver] = useState(false);
   return (
@@ -1026,6 +1064,11 @@ function Dropzone({
           }}
         />
       </label>
+      {onRemove && (
+        <button type="button" className="icon-btn pic-x" onClick={onRemove} aria-label={`Remove ${label}`}>
+          <Icon name="close" size={16} />
+        </button>
+      )}
     </div>
   );
 }

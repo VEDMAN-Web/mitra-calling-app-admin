@@ -4,6 +4,7 @@ import { useCallback, useEffect, useLayoutEffect, useState } from "react";
 import Link from "next/link";
 import AdminShell from "@/components/AdminShell";
 import DeleteGirlDialog from "@/components/DeleteGirlDialog";
+import Dialog from "@/components/Dialog";
 import ImportCsvDialog from "@/components/ImportCsvDialog";
 import Icon from "@/components/icons";
 import Sk from "@/components/Sk";
@@ -26,6 +27,15 @@ const filters = [
 ] as const;
 type Filter = (typeof filters)[number][0];
 
+type StatusFilter = "all" | "approved" | "hidden" | "in_review" | "not_submitted" | "rejected";
+
+function matchesStatus(p: Partner, key: StatusFilter): boolean {
+  if (key === "all") return true;
+  if (key === "hidden") return Boolean(p.isHidden);
+  if (key === "approved") return p.verificationStatus === "approved" && !p.isHidden;
+  return p.verificationStatus === key;
+}
+
 const PER_PAGE = 10;
 
 const stateOf = (p: Partner): Filter => (filesReady(p) === FILES_TOTAL ? "done" : "draft");
@@ -34,9 +44,11 @@ export default function ProfilesPage() {
   const [data, setData] = useState<{ list: Partner[]; sample: boolean } | null>(null);
   const [loadError, setLoadError] = useState(false);
   const [filter, setFilter] = useState<Filter>("all");
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
   const [deleting, setDeleting] = useState<Partner | null>(null);
+  const [hiding, setHiding] = useState<Partner | null>(null);
   const [importing, setImporting] = useState(false);
   const [walletPartner, setWalletPartner] = useState<Partner | null>(null);
   const [walletData, setWalletData] = useState<{ wallet: PartnerWalletSummary; transactions: PartnerWalletTx[] } | null>(null);
@@ -44,6 +56,7 @@ export default function ProfilesPage() {
   const [adjRupees, setAdjRupees] = useState("");
   const [adjReason, setAdjReason] = useState("");
   const [adjBusy, setAdjBusy] = useState(false);
+  const [togglingHiddenId, setTogglingHiddenId] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
 
   const load = useCallback(async () => {
@@ -66,6 +79,7 @@ export default function ProfilesPage() {
   useLayoutEffect(() => {
     return () => {
       setDeleting(null);
+      setHiding(null);
       setImporting(false);
       setWalletPartner(null);
       setToast(null);
@@ -74,6 +88,36 @@ export default function ProfilesPage() {
   const hideToast = useCallback(() => setToast(null), []);
   const closeDelete = useCallback(() => setDeleting(null), []);
   const closeImport = useCallback(() => setImporting(false), []);
+  async function confirmToggleHidden() {
+    const p = hiding;
+    if (!p) return;
+    if (data?.sample) {
+      setHiding(null);
+      setToast("Sample profile — connect to live server to hide/unhide.");
+      return;
+    }
+    const nextHidden = !p.isHidden;
+    setTogglingHiddenId(p._id);
+    const fd = new FormData();
+    fd.append("isHidden", String(nextHidden));
+    const res = await adminFetch(`/api/admin/partners/${p._id}`, { method: "PATCH", body: fd }).catch(() => null);
+    setTogglingHiddenId(null);
+    if (!res?.ok) {
+      const body = res ? ((await res.json().catch(() => null)) as { message?: string } | null) : null;
+      setToast(body?.message ?? "Could not update visibility. Try again.");
+      return;
+    }
+    setData((prev) =>
+      prev
+        ? {
+          ...prev,
+          list: prev.list.map((item) => (item._id === p._id ? { ...item, isHidden: nextHidden } : item)),
+        }
+        : prev
+    );
+    setHiding(null);
+    setToast(nextHidden ? `${p.name} is now hidden from users.` : `${p.name} is visible to users again.`);
+  }
   const importDone = useCallback(
     (created: number) => {
       setImporting(false);
@@ -153,15 +197,24 @@ export default function ProfilesPage() {
     load();
   }
 
-  const rows =
-    data?.list.filter(
-      (p) => (filter === "all" || stateOf(p) === filter) && p.name.toLowerCase().includes(search.trim().toLowerCase()),
-    ) ?? [];
-  const doneCount = data?.list.filter((p) => stateOf(p) === "done").length ?? 0;
+  const statusList = data?.list ?? [];
+  const statusCounts: Record<StatusFilter, number> = {
+    all: statusList.length,
+    approved: statusList.filter((p) => matchesStatus(p, "approved")).length,
+    hidden: statusList.filter((p) => matchesStatus(p, "hidden")).length,
+    in_review: statusList.filter((p) => matchesStatus(p, "in_review")).length,
+    not_submitted: statusList.filter((p) => matchesStatus(p, "not_submitted")).length,
+    rejected: statusList.filter((p) => matchesStatus(p, "rejected")).length,
+  };
+  const statusMatched = statusList.filter((p) => matchesStatus(p, statusFilter));
+  const rows = statusMatched.filter(
+    (p) => (filter === "all" || stateOf(p) === filter) && p.name.toLowerCase().includes(search.trim().toLowerCase()),
+  );
+  const doneCount = statusMatched.filter((p) => stateOf(p) === "done").length;
   const counts: Record<Filter, number | undefined> = {
-    all: data?.list.length,
+    all: data ? statusMatched.length : undefined,
     done: data ? doneCount : undefined,
-    draft: data ? data.list.length - doneCount : undefined,
+    draft: data ? statusMatched.length - doneCount : undefined,
   };
   const pages = Math.max(1, Math.ceil(rows.length / PER_PAGE));
   const current = Math.min(page, pages);
@@ -174,8 +227,8 @@ export default function ProfilesPage() {
           <div className="ph-t">
             <h1>Profiles</h1>
             <p className="desc">
-              Every girl that users see in the app. A profile is complete when she has a profile photo, a preview video and at
-              least 3 gallery images. Profile videos and reels are optional.
+              Every girl that users see in the app. A profile is complete when she has a profile photo, a preview video, at
+              least 1 gallery image and at least 1 profile video. Reels are optional.
             </p>
           </div>
           <div className="ph-act">
@@ -219,19 +272,47 @@ export default function ProfilesPage() {
                 </button>
               ))}
             </div>
-            <label className="ig search">
-              <Icon name="search" />
-              <input
-                type="search"
-                placeholder="Search by name"
-                aria-label="Search profiles"
-                value={search}
+            <div className="row" style={{ gap: 10, alignItems: "center", flexWrap: "wrap" }}>
+              <select
+                className="select"
+                aria-label="Filter by status"
+                style={{
+                  width: 215,
+                  minWidth: 185,
+                  height: 44,
+                  flex: "none",
+                  padding: "0 34px 0 14px",
+                  fontSize: 14,
+                  fontWeight: 500,
+                  borderRadius: 12,
+                }}
+                value={statusFilter}
                 onChange={(e) => {
-                  setSearch(e.target.value);
+                  setStatusFilter(e.target.value as StatusFilter);
                   setPage(1);
                 }}
-              />
-            </label>
+              >
+                <option value="all">All statuses{data ? ` (${statusCounts.all})` : ""}</option>
+                <option value="approved">Approved · visible{data ? ` (${statusCounts.approved})` : ""}</option>
+                <option value="hidden">Hidden{data ? ` (${statusCounts.hidden})` : ""}</option>
+                <option value="in_review">Waiting for approval{data ? ` (${statusCounts.in_review})` : ""}</option>
+                <option value="not_submitted">Not submitted{data ? ` (${statusCounts.not_submitted})` : ""}</option>
+                <option value="rejected">Rejected{data ? ` (${statusCounts.rejected})` : ""}</option>
+              </select>
+              <label className="ig search" style={{ width: 230, height: 44, flex: "none" }}>
+                <Icon name="search" />
+                <input
+                  type="search"
+                  placeholder="Search by name"
+                  aria-label="Search profiles"
+                  value={search}
+                  onChange={(e) => {
+                    setSearch(e.target.value);
+                    setPage(1);
+                  }}
+                />
+              </label>
+            </div>
           </div>
           <div className="tscroll" style={{ borderTop: "1px solid var(--bd)" }}>
             <table className="table profiles">
@@ -289,6 +370,11 @@ export default function ProfilesPage() {
                             <span className="sm mut">
                               {[p.age && `${p.age} years`, p.languages?.join(", ")].filter(Boolean).join(" · ")}
                             </span>
+                            {p.createdAt && (
+                              <span className="sm mut num" style={{ fontSize: 12 }}>
+                                Created {dateTime(p.createdAt)}
+                              </span>
+                            )}
                           </span>
                         </span>
                       </td>
@@ -323,6 +409,11 @@ export default function ProfilesPage() {
                                 ? "Waiting for approval: users cannot see her"
                                 : "Not approved: users cannot see her"}
                           </span>
+                        ) : p.isHidden ? (
+                          <span className="pill nt">
+                            <span className="dot" />
+                            Hidden: users cannot see her
+                          </span>
                         ) : (
                           <span className={`pill ${missing ? "wa" : "ok"}`}>
                             <span className="dot" />
@@ -339,26 +430,67 @@ export default function ProfilesPage() {
                         </div>
                       </td>
                       <td className="act">
-                        <button type="button" className="btn btn-s btn-sm" onClick={() => openWallet(p)}>
-                          Wallet
-                        </button>{" "}
-                        <Link
-                          href={`/profiles/editor?id=${p._id}`}
-                          className={`btn btn-sm ${missing ? "btn-p" : "btn-s"}`}
-                          style={missing ? { color: "#fff" } : { color: "var(--tx)" }}
-                        >
-                          {missing ? "Finish now" : "Edit"}
-                        </Link>{" "}
-                        <button
-                          type="button"
-                          className="icon-btn"
-                          style={{ color: "var(--er)", verticalAlign: "middle" }}
-                          aria-label={`Delete ${p.name}`}
-                          title="Delete"
-                          onClick={() => setDeleting(p)}
-                        >
-                          <Icon name="trash" />
-                        </button>
+                        <div style={{ display: "inline-flex", alignItems: "center", gap: 6, justifyContent: "flex-end", whiteSpace: "nowrap" }}>
+                          <button
+                            type="button"
+                            className="btn btn-s btn-sm"
+                            style={{ width: 74, justifyContent: "center" }}
+                            onClick={() => openWallet(p)}
+                          >
+                            Wallet
+                          </button>
+                          {missing ? (
+                            <Link
+                              href={`/profiles/editor?id=${p._id}`}
+                              className="btn btn-p btn-sm"
+                              style={{ color: "#fff", width: 96, justifyContent: "center" }}
+                            >
+                              Finish now
+                            </Link>
+                          ) : (
+                            <Link
+                              href={`/profiles/editor?id=${p._id}`}
+                              className="icon-btn"
+                              style={{ width: 38, height: 38, flex: "none", color: "var(--tx)" }}
+                              aria-label={`Edit ${p.name}`}
+                              title="Edit"
+                            >
+                              <Icon name="edit" size={18} />
+                            </Link>
+                          )}
+                          {p.verificationStatus === "approved" ? (
+                            <button
+                              type="button"
+                              className="icon-btn"
+                              style={{
+                                width: 38,
+                                height: 38,
+                                flex: "none",
+                                ...(p.isHidden
+                                  ? { color: "#fff", background: "var(--p)", borderColor: "var(--p)" }
+                                  : { color: "var(--tx2)" }),
+                              }}
+                              disabled={togglingHiddenId === p._id}
+                              aria-label={p.isHidden ? `Unhide ${p.name}` : `Hide ${p.name}`}
+                              title={p.isHidden ? "Hidden — click to unhide" : "Hide from users"}
+                              onClick={() => setHiding(p)}
+                            >
+                              <Icon name={p.isHidden ? "eyeOff" : "eye"} size={18} />
+                            </button>
+                          ) : (
+                            <span aria-hidden="true" style={{ width: 38, flex: "none" }} />
+                          )}
+                          <button
+                            type="button"
+                            className="icon-btn"
+                            style={{ color: "var(--er)", width: 38, height: 38, flex: "none" }}
+                            aria-label={`Delete ${p.name}`}
+                            title="Delete"
+                            onClick={() => setDeleting(p)}
+                          >
+                            <Icon name="trash" size={18} />
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   );
@@ -395,6 +527,41 @@ export default function ProfilesPage() {
       </div>
       {importing && <ImportCsvDialog onClose={closeImport} onDone={importDone} />}
       {deleting && <DeleteGirlDialog name={deleting.name} onClose={closeDelete} onConfirm={remove} />}
+      {hiding && (
+        <Dialog
+          title={hiding.isHidden ? `Unhide ${hiding.name}?` : `Hide ${hiding.name}?`}
+          onClose={() => togglingHiddenId !== hiding._id && setHiding(null)}
+        >
+          <p className="desc">
+            {hiding.isHidden
+              ? "She will become visible to users again in Discover, Reels, Favorites, and calls."
+              : "Users will not see her in Discover, Reels, Favorites, or calls. Her approval status stays Approved, and no notification is sent. You can unhide her anytime."}
+          </p>
+          <div className="modal-f">
+            <button
+              type="button"
+              className="btn btn-s"
+              disabled={togglingHiddenId === hiding._id}
+              onClick={() => setHiding(null)}
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              className="btn btn-p"
+              style={{ color: "#fff" }}
+              disabled={togglingHiddenId === hiding._id}
+              onClick={() => void confirmToggleHidden()}
+            >
+              {togglingHiddenId === hiding._id
+                ? "Saving…"
+                : hiding.isHidden
+                  ? "Yes, unhide her"
+                  : "Yes, hide her"}
+            </button>
+          </div>
+        </Dialog>
+      )}
       {walletPartner && (
         <div className="modal-bg" onClick={() => !adjBusy && setWalletPartner(null)}>
           <div className="modal wide" role="dialog" aria-modal="true" aria-label="Partner wallet" onClick={(e) => e.stopPropagation()}>

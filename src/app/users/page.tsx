@@ -11,7 +11,7 @@ import { joinedOn, maskPhone, rupeesFromPaise } from "@/lib/format";
 import type { User } from "@/lib/types";
 
 const LIMIT = 20;
-const MAX_GIFT = 200;
+const MAX_GIFT = 10000;
 
 function contact(user: User) {
   if (user.isGuest) return "Guest";
