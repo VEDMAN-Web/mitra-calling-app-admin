@@ -17,6 +17,12 @@ import {
 } from "@/lib/profile";
 import { SHOW_SAMPLE, sampleProfiles } from "@/lib/sample";
 import { useUploadLimits } from "@/lib/uploadLimits";
+import {
+  commitStagedVideo,
+  isAlreadyCompressedVideoName,
+  prepareStagedVideo,
+  type StagedVideoKind,
+} from "@/lib/videoUpload";
 import type { Partner } from "@/lib/types";
 
 const steps = [
@@ -130,12 +136,22 @@ async function callApi(url: string, init: RequestInit): Promise<Result> {
   return { ok: false, message: message ?? `The server did not answer properly (error ${res.status}). Nothing was changed.` };
 }
 
+const MAX_RAW_VIDEO_MB = 500;
+
 /** Returns why a picked file cannot be used, or null if it is fine. */
 function checkFile(file: File, spec: Spec, maxMb: number) {
   if (!file.type.startsWith(spec.video ? "video/" : "image/")) return `is not ${spec.video ? "a video" : "an image"}.`;
-  if (file.size > maxMb * 1024 * 1024) return `is too big. The limit is ${maxMb} MB.`;
+  // Videos go through ffmpeg auto-compression before the final size limit is enforced.
+  const limitMb = spec.video ? MAX_RAW_VIDEO_MB : maxMb;
+  if (file.size > limitMb * 1024 * 1024) return `is too big. The limit is ${limitMb} MB.`;
   return null;
 }
+
+const STAGED_KIND: Partial<Record<Section, StagedVideoKind>> = {
+  preview: "preview",
+  videos: "video",
+  reels: "reel",
+};
 
 const formOf = (p?: Partner) => ({
   name: p?.name ?? "",
@@ -352,22 +368,62 @@ function Editor({ start }: { start?: Partner }) {
     }
 
     let added = 0;
+    let lastSavedNote = "";
+    const stagedKind = STAGED_KIND[section];
+    const maxMb = maxMbOf(section);
+
     for (const [i, file] of queue.entries()) {
-      setJob({ section, text: queue.length > 1 ? `Uploading ${i + 1} of ${queue.length}: ${file.name}` : `Uploading ${file.name}…` });
-      const fd = new FormData();
-      fd.append(spec.field, file);
-      const r = await callApi(`/api/admin/partners/${girl._id}${spec.path}`, { method: spec.method, body: fd });
-      if (!r.ok) {
-        notes.push(`“${file.name}” was not added. ${r.message}`);
-        break;
+      const prefix = queue.length > 1 ? `[${i + 1}/${queue.length}] ${file.name}: ` : `${file.name}: `;
+      if (stagedKind) {
+        setJob({ section, text: `${prefix}Preparing…` });
+        const prepared = await prepareStagedVideo(file, stagedKind, {
+          compress: !isAlreadyCompressedVideoName(file.name),
+          onProgress: (label) => setJob({ section, text: `${prefix}${label}` }),
+        });
+        if (!prepared.ok) {
+          notes.push(`“${file.name}” was not added. ${prepared.message}`);
+          break;
+        }
+        const { staged } = prepared;
+        const effectiveMaxMb = staged.maxMb ?? maxMb;
+        if (staged.exceedsLimit ?? staged.finalBytes > effectiveMaxMb * 1024 * 1024) {
+          notes.push(
+            `“${file.name}” is still ${staged.finalMb.toFixed(1)} MB after compression (limit is ${effectiveMaxMb} MB).`
+          );
+          break;
+        }
+
+        setJob({ section, text: `${prefix}Saving to R2…` });
+        const committed = await commitStagedVideo(girl._id, staged, "last");
+        if (!committed.ok) {
+          notes.push(`“${file.name}” was not added. ${committed.message}`);
+          break;
+        }
+        await applyAnswer(spec, committed.partner);
+        if (staged.wasCompressed) {
+          lastSavedNote = `Compressed ${staged.originalMb.toFixed(1)} MB → ${staged.finalMb.toFixed(1)} MB (${staged.savedPercent}% saved).`;
+        }
+        added++;
+      } else {
+        setJob({ section, text: queue.length > 1 ? `Uploading ${i + 1} of ${queue.length}: ${file.name}` : `Uploading ${file.name}…` });
+        const fd = new FormData();
+        fd.append(spec.field, file);
+        const r = await callApi(`/api/admin/partners/${girl._id}${spec.path}`, { method: spec.method, body: fd });
+        if (!r.ok) {
+          notes.push(`“${file.name}” was not added. ${r.message}`);
+          break;
+        }
+        await applyAnswer(spec, r.partner);
+        added++;
       }
-      await applyAnswer(spec, r.partner);
-      added++;
     }
     setJob(null);
 
     if (notes.length) setSectionError({ section, text: `${added ? `${plural(added, spec.noun)} added. ` : ""}${notes.join(" ")}` });
-    else if (added) setToast(`${added === 1 ? "1" : added} ${spec.noun}${added === 1 ? "" : "s"} saved.`);
+    else if (added) {
+      const base = `${added === 1 ? "1" : added} ${spec.noun}${added === 1 ? "" : "s"} saved.`;
+      setToast(added === 1 && lastSavedNote ? `${base} ${lastSavedNote}` : base);
+    }
   }
 
   async function removeConfirmed() {
